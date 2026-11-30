@@ -10,13 +10,6 @@ import (
 	"webtyp.com/selfupdate"
 )
 
-func fakeRun(cmd selfupdate.Command) error {
-	if cmd.Stdout != nil {
-		cmd.Stdout.Write([]byte("dump"))
-	}
-	return nil
-}
-
 func fakeRunErr(cmd selfupdate.Command) error {
 	return errors.New("run failed")
 }

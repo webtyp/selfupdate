@@ -109,7 +109,7 @@ func validRepoPart(s string) bool {
 		return false
 	}
 	for _, r := range s {
-		if !isLowerOrDigit(r) && !(r >= 'A' && r <= 'Z') && !strings.ContainsRune(repoSymbols, r) {
+		if !isLowerOrDigit(r) && (r < 'A' || r > 'Z') && !strings.ContainsRune(repoSymbols, r) {
 			return false
 		}
 	}
