@@ -3,13 +3,14 @@ module webtyp.com/selfupdate
 go 1.26.8
 
 require (
-	webtyp.com/crypto v0.0.30
+	webtyp.com/crypto v0.0.33
 	webtyp.com/deploy v0.2.114
 	webtyp.com/lang v0.1.16
-	webtyp.com/update v0.0.6
+	webtyp.com/update v0.0.10
 )
 
 require (
+	webtyp.com/await v0.1.2 // indirect
 	webtyp.com/base64 v0.0.6 // indirect
-	webtyp.com/fmt v1.0.0 // indirect
+	webtyp.com/fmt v1.0.2 // indirect
 )
