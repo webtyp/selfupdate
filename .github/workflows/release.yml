@@ -25,18 +25,6 @@ jobs:
         uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - name: Build and push the image
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p dist
-          echo "${REGISTRY_TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
-          docker build --platform linux/amd64 -t "ghcr.io/webtyp/selfupdate:${GITHUB_REF_NAME}" .
-          docker push "ghcr.io/webtyp/selfupdate:${GITHUB_REF_NAME}"
-          docker inspect --format '{{index .RepoDigests 0}}' "ghcr.io/webtyp/selfupdate:${GITHUB_REF_NAME}" > dist/image.txt
-          cat dist/image.txt
-        env:
-          REGISTRY_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
       - name: Build the release binaries
         shell: bash
         run: |
@@ -47,6 +35,21 @@ jobs:
           CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags="-s -w -X main.Version=${GITHUB_REF_NAME}" -o dist/selfupdate-darwin-amd64 ./cmd/selfupdate
           CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="-s -w -X main.Version=${GITHUB_REF_NAME}" -o dist/selfupdate-darwin-arm64 ./cmd/selfupdate
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w -X main.Version=${GITHUB_REF_NAME}" -o dist/selfupdate-windows-amd64.exe ./cmd/selfupdate
+      - name: Build and push the image
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "${REGISTRY_TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          docker build --platform linux/amd64 -t "ghcr.io/webtyp/selfupdate:${GITHUB_REF_NAME}" .
+          docker push "ghcr.io/webtyp/selfupdate:${GITHUB_REF_NAME}"
+          docker inspect --format '{{index .RepoDigests 0}}' "ghcr.io/webtyp/selfupdate:${GITHUB_REF_NAME}" > dist/image.txt
+          cat dist/image.txt
+        env:
+          REGISTRY_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
+      - name: Write the checksums
+        shell: bash
+        run: |
+          set -euo pipefail
           (cd dist && sha256sum * > checksums.txt)
           ls -l dist
       - name: Install cosign

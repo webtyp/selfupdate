@@ -6,7 +6,7 @@ require (
 	webtyp.com/crypto v0.0.33
 	webtyp.com/deploy v0.2.120
 	webtyp.com/ghaction v0.1.2
-	webtyp.com/gorelease v0.1.37
+	webtyp.com/gorelease v0.1.39
 	webtyp.com/lang v0.1.22
 	webtyp.com/update v0.0.14
 )
