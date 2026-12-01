@@ -97,14 +97,16 @@ func TestInstall_ProvisionsAndStarts(t *testing.T) {
 	uidByFile := make(map[string]int)
 
 	cfg := selfupdate.InstallConfig{
-		Repo:        "acme/shop",
-		Root:        root,
-		PublicKey:   base64.StdEncoding.EncodeToString(pub),
-		GitHubToken: "gh-secret",
-		TunnelToken: "tun-secret",
-		DNSToken:    "dns-secret",
-		Releases:    rel,
-		Engine:      func(string) selfupdate.Engine { return eng },
+		Repo:               "acme/shop",
+		Root:               root,
+		PublicKey:          base64.StdEncoding.EncodeToString(pub),
+		GitHubToken:        "gh-secret",
+		TunnelToken:        "tun-secret",
+		DNSToken:           "dns-secret",
+		Releases:           rel,
+		SupervisorReleases: supervisorRelease(supervisorRef, "signed"),
+		VerifyRelease:      signedBy,
+		Engine:             func(string) selfupdate.Engine { return eng },
 		Up: func(_ string, services ...string) error {
 			upCalls = append(upCalls, services)
 			return nil
@@ -173,7 +175,7 @@ func TestInstall_ProvisionsAndStarts(t *testing.T) {
 	for _, wantLine := range []string{
 		"APP_IMAGE=" + testImage + "@" + testDigest,
 		"APP_DOMAIN=app.example.com",
-		"SUPERVISOR_IMAGE=" + selfupdate.DefaultSupervisorImage,
+		"SUPERVISOR_IMAGE=" + supervisorRef,
 		"LAN_ADDRESS=127.0.0.1",
 	} {
 		if !strings.Contains(envText, wantLine) {
@@ -201,20 +203,22 @@ func TestInstall_Unhealthy(t *testing.T) {
 	eng := &fakeEngine{healthy: false}
 
 	cfg := selfupdate.InstallConfig{
-		Repo:        "acme/shop",
-		Root:        root,
-		PublicKey:   base64.StdEncoding.EncodeToString(pub),
-		GitHubToken: "gh",
-		TunnelToken: "tun",
-		DNSToken:    "dns",
-		Releases:    rel,
-		Engine:      func(string) selfupdate.Engine { return eng },
-		Up:          func(string, ...string) error { return nil },
-		Chown:       func(string, int, int) error { return nil },
-		Wait:        6 * time.Second,
-		Every:       3 * time.Second,
-		Now:         clk.Now,
-		Sleep:       clk.Sleep,
+		Repo:               "acme/shop",
+		Root:               root,
+		PublicKey:          base64.StdEncoding.EncodeToString(pub),
+		GitHubToken:        "gh",
+		TunnelToken:        "tun",
+		DNSToken:           "dns",
+		Releases:           rel,
+		SupervisorReleases: supervisorRelease(supervisorRef, "signed"),
+		VerifyRelease:      signedBy,
+		Engine:             func(string) selfupdate.Engine { return eng },
+		Up:                 func(string, ...string) error { return nil },
+		Chown:              func(string, int, int) error { return nil },
+		Wait:               6 * time.Second,
+		Every:              3 * time.Second,
+		Now:                clk.Now,
+		Sleep:              clk.Sleep,
 	}
 	_, err := selfupdate.Install(cfg)
 	if !errors.Is(err, selfupdate.ErrUnhealthy) {

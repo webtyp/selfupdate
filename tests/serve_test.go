@@ -44,19 +44,21 @@ func TestOpenSupervisor_AndBackupLoop(t *testing.T) {
 	eng := &fakeEngine{healthy: true}
 
 	cfg := selfupdate.InstallConfig{
-		Repo:        "acme/shop",
-		Root:        root,
-		PublicKey:   base64.StdEncoding.EncodeToString(pub),
-		GitHubToken: "gh-secret",
-		TunnelToken: "tun-secret",
-		DNSToken:    "dns-secret",
-		Releases:    rel,
-		Engine:      func(string) selfupdate.Engine { return eng },
-		Up:          func(string, ...string) error { return nil },
-		Chown:       func(string, int, int) error { return nil },
-		Wait:        5 * time.Second,
-		Every:       time.Second,
-		Sleep:       func(time.Duration) {},
+		Repo:               "acme/shop",
+		Root:               root,
+		PublicKey:          base64.StdEncoding.EncodeToString(pub),
+		GitHubToken:        "gh-secret",
+		TunnelToken:        "tun-secret",
+		DNSToken:           "dns-secret",
+		Releases:           rel,
+		SupervisorReleases: supervisorRelease(supervisorRef, "signed"),
+		VerifyRelease:      signedBy,
+		Engine:             func(string) selfupdate.Engine { return eng },
+		Up:                 func(string, ...string) error { return nil },
+		Chown:              func(string, int, int) error { return nil },
+		Wait:               5 * time.Second,
+		Every:              time.Second,
+		Sleep:              func(time.Duration) {},
 	}
 	if _, err := selfupdate.Install(cfg); err != nil {
 		t.Fatal(err)

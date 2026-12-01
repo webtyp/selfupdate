@@ -1,23 +1,65 @@
-name: release
+# GENERATED FILE — do not edit manually.
+# Produced by ghaction and kept in sync by a test.
+# To change it, edit the workflow definition and run: gotest ./...
+
+name: Release
 on:
   push:
-    tags:
-      - "v*"
+    tags: ['v*']
+
 permissions:
-  contents: read
+  contents: write
+  id-token: write
   packages: write
+
 jobs:
-  image:
+  release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Log in to ghcr.io
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-      - name: Build and push image
+      -
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          fetch-tags: 'true'
+      -
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Build and push the image
+        shell: bash
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          docker build --platform linux/amd64 \
-            -t "ghcr.io/webtyp/selfupdate:${TAG}" \
-            -t "ghcr.io/webtyp/selfupdate:latest" .
-          docker push "ghcr.io/webtyp/selfupdate:${TAG}"
-          docker push "ghcr.io/webtyp/selfupdate:latest"
+          set -euo pipefail
+          mkdir -p dist
+          echo "${REGISTRY_TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          docker build --platform linux/amd64 -t "ghcr.io/webtyp/selfupdate:${GITHUB_REF_NAME}" .
+          docker push "ghcr.io/webtyp/selfupdate:${GITHUB_REF_NAME}"
+          docker inspect --format '{{index .RepoDigests 0}}' "ghcr.io/webtyp/selfupdate:${GITHUB_REF_NAME}" > dist/image.txt
+          cat dist/image.txt
+        env:
+          REGISTRY_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
+      - name: Build the release binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w -X main.Version=${GITHUB_REF_NAME}" -o dist/selfupdate-linux-amd64 ./cmd/selfupdate
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="-s -w -X main.Version=${GITHUB_REF_NAME}" -o dist/selfupdate-linux-arm64 ./cmd/selfupdate
+          CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags="-s -w -X main.Version=${GITHUB_REF_NAME}" -o dist/selfupdate-darwin-amd64 ./cmd/selfupdate
+          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="-s -w -X main.Version=${GITHUB_REF_NAME}" -o dist/selfupdate-darwin-arm64 ./cmd/selfupdate
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w -X main.Version=${GITHUB_REF_NAME}" -o dist/selfupdate-windows-amd64.exe ./cmd/selfupdate
+          (cd dist && sha256sum * > checksums.txt)
+          ls -l dist
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v3
+      - name: Sign the checksums (keyless)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cosign sign-blob --yes --new-bundle-format --bundle dist/checksums.txt.sigstore.json dist/checksums.txt
+      - name: Publish the release
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "${GITHUB_REF_NAME}" dist/* --title "${GITHUB_REF_NAME}" --notes "${GITHUB_REF_NAME}"
+        env:
+          GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}'

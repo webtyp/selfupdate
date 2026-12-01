@@ -32,8 +32,6 @@ var (
 )
 
 const (
-	// DefaultSupervisorImage is the image written to .env when InstallConfig.SupervisorImage is empty.
-	DefaultSupervisorImage = "ghcr.io/webtyp/selfupdate:latest"
 	// DefaultLANAddress is the host bind address written to .env when InstallConfig.LANAddress is empty.
 	DefaultLANAddress = "127.0.0.1"
 
@@ -114,21 +112,23 @@ ALTER DEFAULT PRIVILEGES FOR ROLE %s IN SCHEMA public GRANT USAGE, SELECT ON SEQ
 type InstallConfig struct {
 	Repo            string
 	Root            string // "" = DirRoot ("/opt")
-	SupervisorImage string // "" = DefaultSupervisorImage
+	SupervisorImage string // "" = the latest signed supervisor release (ResolveSupervisorImage); else SupervisorImageName pinned by digest
 	LANAddress      string // "" = DefaultLANAddress
 	PublicKey       string // base64 or raw P-256 public key
 	GitHubToken     string
 	TunnelToken     string
 	DNSToken        string
 
-	Releases Releases
-	Engine   func(dir string) Engine
-	Up       func(dir string, services ...string) error
-	Chown    func(path string, uid, gid int) error
-	Wait     time.Duration
-	Every    time.Duration
-	Now      func() time.Time
-	Sleep    func(time.Duration)
+	Releases           Releases
+	SupervisorReleases Releases      // nil = GitHub{Repo: SupervisorRepo}
+	VerifyRelease      VerifyRelease // nil = keyless.Verify
+	Engine             func(dir string) Engine
+	Up                 func(dir string, services ...string) error
+	Chown              func(path string, uid, gid int) error
+	Wait               time.Duration
+	Every              time.Duration
+	Now                func() time.Time
+	Sleep              func(time.Duration)
 }
 
 // Install provisions /opt/<app>, writes secret files with their container UIDs and 0400 mode,
@@ -167,6 +167,10 @@ func Install(cfg InstallConfig) (State, error) {
 		return State{}, ErrNoRelease
 	}
 	appName, domain, err := ParseComposeApp(u.Compose)
+	if err != nil {
+		return State{}, err
+	}
+	supImage, err := supervisorImage(cfg)
 	if err != nil {
 		return State{}, err
 	}
@@ -234,10 +238,6 @@ func Install(cfg InstallConfig) (State, error) {
 		return State{}, err
 	}
 
-	supImage := cfg.SupervisorImage
-	if supImage == "" {
-		supImage = DefaultSupervisorImage
-	}
 	lanAddr := cfg.LANAddress
 	if lanAddr == "" {
 		lanAddr = DefaultLANAddress
