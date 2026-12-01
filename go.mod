@@ -6,7 +6,7 @@ require (
 	webtyp.com/crypto v0.0.33
 	webtyp.com/deploy v0.2.114
 	webtyp.com/lang v0.1.16
-	webtyp.com/update v0.0.13
+	webtyp.com/update v0.0.14
 )
 
 require (
