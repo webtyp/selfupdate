@@ -1,12 +1,12 @@
 module webtyp.com/selfupdate
 
-go 1.26.8
+go 1.27.0
 
 require (
 	webtyp.com/crypto v0.0.33
 	webtyp.com/deploy v0.2.114
 	webtyp.com/lang v0.1.16
-	webtyp.com/update v0.0.10
+	webtyp.com/update v0.0.11
 )
 
 require (
