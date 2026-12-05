@@ -3,7 +3,7 @@ module webtyp.com/selfupdate
 go 1.27.4
 
 require (
-	webtyp.com/crypto v0.0.33
+	webtyp.com/crypto v0.0.34
 	webtyp.com/deploy v0.2.120
 	webtyp.com/ghaction v0.1.2
 	webtyp.com/gorelease v0.1.39
