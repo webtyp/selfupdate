@@ -114,7 +114,7 @@ require (
 	webtyp.com/modfind v0.0.11 // indirect
 	webtyp.com/pwa v0.2.24 // indirect
 	webtyp.com/router v0.5.15 // indirect
-	webtyp.com/sitec v0.2.120 // indirect
+	webtyp.com/sitec v0.2.122 // indirect
 	webtyp.com/svg v0.3.45 // indirect
 	webtyp.com/time v0.6.8 // indirect
 	webtyp.com/tinygo v1.0.2 // indirect
