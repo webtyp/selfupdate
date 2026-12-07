@@ -110,7 +110,7 @@ require (
 	webtyp.com/json v0.5.40 // indirect
 	webtyp.com/keyring v0.2.10 // indirect
 	webtyp.com/minify/v2 v2.25.1 // indirect
-	webtyp.com/model v0.2.30 // indirect
+	webtyp.com/model v0.2.31 // indirect
 	webtyp.com/modfind v0.0.11 // indirect
 	webtyp.com/pwa v0.2.24 // indirect
 	webtyp.com/router v0.5.17 // indirect
