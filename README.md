@@ -86,6 +86,10 @@ sudo docker compose -f /opt/shop/compose.yaml exec selfupdate \
 sudo docker compose -f /opt/shop/compose.yaml exec selfupdate \
   wget -qO- --post-data="" --header="Authorization: Bearer $TOKEN" http://127.0.0.1:8080/apply
 # -> {"version":"v1.0.0","available":"v1.1.0","phase":"applying"}
+
+# 4. Restore a plain .sql dump from /opt/shop/backups/
+sudo docker compose -f /opt/shop/compose.yaml exec selfupdate \
+  selfupdate restore shop backup.sql
 ```
 
 ### Step 4: Generate `compose.yaml` from Go

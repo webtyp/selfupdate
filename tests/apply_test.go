@@ -16,13 +16,19 @@ import (
 )
 
 type fakeEngine struct {
-	calls        []string
-	backupErr    error
-	pullErr      error
-	migrateErr   error
-	switchErrFor string
-	switchErr    error
-	healthy      bool
+	calls           []string
+	loadedSQL       []string
+	backupErr       error
+	pullErr         error
+	migrateErr      error
+	switchErrFor    string
+	switchErr       error
+	stopErr         error
+	recreateErr     error
+	loadSQLFailOn   int // 1-based call index to fail; 0 = never
+	loadSQLErr      error
+	loadSQLCalls    int
+	healthy         bool
 }
 
 func (e *fakeEngine) Backup(w io.Writer) error {
@@ -55,6 +61,30 @@ func (e *fakeEngine) Switch(ref string) error {
 func (e *fakeEngine) Healthy() bool {
 	e.calls = append(e.calls, "healthy")
 	return e.healthy
+}
+
+func (e *fakeEngine) StopService(service string) error {
+	e.calls = append(e.calls, "stop "+service)
+	return e.stopErr
+}
+
+func (e *fakeEngine) RecreateEmptyDatabase() error {
+	e.calls = append(e.calls, "recreate_db")
+	return e.recreateErr
+}
+
+func (e *fakeEngine) LoadSQL(r io.Reader) error {
+	e.loadSQLCalls++
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return err
+	}
+	e.loadedSQL = append(e.loadedSQL, string(data))
+	e.calls = append(e.calls, "load_sql")
+	if e.loadSQLFailOn > 0 && e.loadSQLCalls == e.loadSQLFailOn {
+		return e.loadSQLErr
+	}
+	return nil
 }
 
 func defaultManifest() update.Manifest {

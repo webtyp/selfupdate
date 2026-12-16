@@ -20,7 +20,9 @@ const (
 	PhaseApplying   Phase = "applying"
 	PhaseRolledBack Phase = "rolled_back"
 	// PhaseBackingUp: the daily database copy is running; checks and applies wait.
-	PhaseBackingUp  Phase = "backing_up"
+	PhaseBackingUp Phase = "backing_up"
+	// PhaseRestoring: a database restore is running; checks and applies wait.
+	PhaseRestoring Phase = "restoring"
 )
 
 var (
@@ -31,9 +33,10 @@ var (
 )
 
 const (
-	PathStatus = "/status"
-	PathCheck  = "/check"
-	PathApply  = "/apply"
+	PathStatus  = "/status"
+	PathCheck   = "/check"
+	PathApply   = "/apply"
+	PathRestore = "/restore"
 
 	headerAuthorization = "Authorization"
 	headerContentType   = "Content-Type"
@@ -164,6 +167,25 @@ func (s *Supervisor) Backup() error {
 	return err
 }
 
+// Restore replaces the app's database with file from backups/.
+// Example: err := s.Restore("backup.sql")
+func (s *Supervisor) Restore(file string) error {
+	state, err := s.begin(PhaseRestoring)
+	if err != nil {
+		return err
+	}
+	err = s.applier.Restore(state, file)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.phase = PhaseIdle
+	if err != nil {
+		s.message = err.Error()
+	} else {
+		s.message = ""
+	}
+	return err
+}
+
 // begin moves to a busy phase unless one is running, and reads the state.
 func (s *Supervisor) begin(p Phase) (State, error) {
 	s.mu.Lock()
@@ -183,9 +205,9 @@ func (s *Supervisor) begin(p Phase) (State, error) {
 	return state, err
 }
 
-// busy reports whether a check, an apply or a backup is running; call it with s.mu held.
+// busy reports whether a check, an apply, a backup or a restore is running; call it with s.mu held.
 func (s *Supervisor) busy() bool {
-	return s.phase == PhaseChecking || s.phase == PhaseApplying || s.phase == PhaseBackingUp
+	return s.phase == PhaseChecking || s.phase == PhaseApplying || s.phase == PhaseBackingUp || s.phase == PhaseRestoring
 }
 
 // Handler serves GET /status, POST /check and POST /apply to whoever presents
@@ -232,6 +254,29 @@ func (s *Supervisor) Handler(token string) http.Handler {
 			}
 			go s.Apply()
 			writeStatus(w, http.StatusAccepted, s.Status())
+		case PathRestore:
+			if r.Method != http.MethodPost {
+				w.WriteHeader(http.StatusMethodNotAllowed)
+				return
+			}
+			var body struct {
+				File string `json:"file"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				writeStatus(w, http.StatusBadRequest, s.Status())
+				return
+			}
+			err := s.Restore(body.File)
+			switch {
+			case errors.Is(err, ErrBusy):
+				writeStatus(w, http.StatusConflict, s.Status())
+			case errors.Is(err, ErrRestoreFileNotInBackups):
+				writeStatus(w, http.StatusBadRequest, s.Status())
+			case err != nil:
+				writeStatus(w, http.StatusBadGateway, s.Status())
+			default:
+				writeStatus(w, http.StatusOK, s.Status())
+			}
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}

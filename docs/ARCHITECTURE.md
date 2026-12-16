@@ -126,6 +126,10 @@ Only the `app` container communicates with `http://selfupdate:8080`, authenticat
 
 Every 24 hours (`BackupInterval`), `RunBackupLoop` invokes `Supervisor.Backup()`. While the dump runs, the supervisor enters phase `backing_up` (any concurrent `Check` or `Apply` receives `ErrBusy` / `409 Conflict`). Once the dump and pruning complete, the supervisor returns to the exact phase it held before (`idle` or `available`).
 
+### 3.8 Restore — [diagram](diagrams/RESTORE_FLOW.md)
+
+`selfupdate restore <app> <file>` sends `POST /restore` (`{"file":"<file>"}`) with the supervisor token so the supervisor owns the database lock (`PhaseRestoring`). `Applier.Restore` validates that `<file>` is a plain `.sql` inside `/opt/<app>/backups/`, takes a pre-restore backup, stops `app`, drops and recreates the database, loads `<file>` and `AppUserGrantsSQL`, runs `Migrate` and `Switch` with `state.Image`, and polls `Healthy()`. If any step fails after dropping the database, it performs a single rescue pass with the pre-restore backup and returns `ErrRestoreFailed`.
+
 ---
 
 ## 4. Security Boundaries & Contracts

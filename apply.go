@@ -19,6 +19,10 @@ var (
 	ErrRollback = errors.New("selfupdate: could not return to the previous version")
 	// ErrMigrate: the new version's migration failed; nothing was switched.
 	ErrMigrate = errors.New("selfupdate: the new version's migration failed; nothing was switched")
+	// ErrRestoreFailed: the restore failed after dropping the database; the previous backup was put back.
+	ErrRestoreFailed = errors.New("selfupdate: the restore failed; the previous database was put back")
+	// ErrRestoreFileNotInBackups: the file to restore must be a plain .sql file inside backups/.
+	ErrRestoreFileNotInBackups = errors.New("selfupdate: the file to restore must be a plain .sql file inside backups/")
 )
 
 const (
@@ -40,6 +44,9 @@ type Engine interface {
 	Migrate(ref string) error // run the migration program of image ref with the owner user
 	Switch(ref string) error  // write APP_IMAGE=ref in .env and recreate only the app service
 	Healthy() bool            // one probe of the app's /health
+	StopService(service string) error
+	RecreateEmptyDatabase() error
+	LoadSQL(r io.Reader) error
 }
 
 // Applier switches the app to a verified version and returns to the previous
@@ -149,9 +156,14 @@ func (a Applier) waitHealthy() bool {
 }
 
 func (a Applier) backup(version string) error {
+	_, err := a.backupFile(version)
+	return err
+}
+
+func (a Applier) backupFile(version string) (string, error) {
 	dir := filepath.Join(a.Dir, DirBackups)
 	if err := os.MkdirAll(dir, backupDirMode); err != nil {
-		return err
+		return "", err
 	}
 	if version == "" {
 		version = noVersion
@@ -159,17 +171,20 @@ func (a Applier) backup(version string) error {
 	path := filepath.Join(dir, a.now().Format(backupTimeLayout)+backupNameSep+version+backupSuffix)
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_EXCL, stateFileMode)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if err := a.Engine.Backup(f); err != nil {
 		f.Close()
 		os.Remove(path)
-		return err
+		return "", err
 	}
 	if err := f.Close(); err != nil {
-		return err
+		return "", err
 	}
-	return a.prune(dir)
+	if err := a.prune(dir); err != nil {
+		return "", err
+	}
+	return path, nil
 }
 
 // prune keeps the newest dumps; names start with a timestamp, so name order is age order.

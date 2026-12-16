@@ -1,0 +1,94 @@
+# Tests
+
+| Test | Rule |
+|---|---|
+| [TestApply_BackupFails](../tests/apply_test.go) | If pre-switch database backup fails, `Apply` aborts without pulling or switching. |
+| [TestApply_FirstInstallUnhealthy](../tests/apply_test.go) | Unhealthy first install without previous image records failed version and returns `ErrUnhealthy`. |
+| [TestApply_Healthy](../tests/apply_test.go) | Healthy `Apply` backs up, pulls, migrates, switches, and persists updated `State`. |
+| [TestApply_KeepsLastBackups](../tests/apply_test.go) | `Apply` prunes old dumps beyond `Keep`. |
+| [TestApply_MigrateFails](../tests/apply_test.go) | Failed migration restores previous `compose.yaml`, records failed version, and returns `ErrMigrate`. |
+| [TestApply_PullFails](../tests/apply_test.go) | Failed image pull aborts without changing `compose.yaml` or `State`. |
+| [TestApply_RollbackFails](../tests/apply_test.go) | Failed rollback after unhealthy switch returns both `ErrUnhealthy` and `ErrRollback`. |
+| [TestApply_SwitchFailsCountsAsUnhealthy](../tests/apply_test.go) | Failed `Switch` triggers rollback and returns `ErrUnhealthy`. |
+| [TestApply_Unhealthy](../tests/apply_test.go) | Unhealthy new version rolls back to previous image and `compose.yaml`. |
+| [TestSupervisor_BackupFails](../tests/backup_test.go) | Failed `Supervisor.Backup` records error message and restores prior phase. |
+| [TestSupervisor_BackupKeepsAvailable](../tests/backup_test.go) | `Supervisor.Backup` preserves `PhaseAvailable` after completing. |
+| [TestSupervisor_BackupNoState](../tests/backup_test.go) | `Supervisor.Backup` succeeds even before `state.json` exists. |
+| [TestSupervisor_BackupPrunes](../tests/backup_test.go) | `Supervisor.Backup` prunes old dumps beyond `Keep`. |
+| [TestSupervisor_BackupWhileBusy](../tests/backup_test.go) | `Supervisor.Backup` returns `ErrBusy` while another operation runs. |
+| [TestSupervisor_BackupWritesDump](../tests/backup_test.go) | `Supervisor.Backup` writes SQL dump to `backups/`. |
+| [TestCheck_Available](../tests/check_test.go) | `Checker.Check` returns `ok=true` for a newer signed release. |
+| [TestCheck_ComposeAltered](../tests/check_test.go) | Altered `compose.yaml` fails digest verification. |
+| [TestCheck_ComposeMissing](../tests/check_test.go) | Missing `compose.yaml` asset fails `Check`. |
+| [TestCheck_Failed](../tests/check_test.go) | Previously failed version in `State.Failed` is skipped. |
+| [TestCheck_FirstInstall](../tests/check_test.go) | Empty `State` accepts the latest signed release. |
+| [TestCheck_LatestFails](../tests/check_test.go) | Release lookup failure returns error. |
+| [TestCheck_NoSignature](../tests/check_test.go) | Missing signature asset is rejected. |
+| [TestCheck_NotNewer](../tests/check_test.go) | Same or older version returns `ok=false, err=nil`. |
+| [TestCheck_VersionMismatch](../tests/check_test.go) | Tag-to-manifest version mismatch returns `ErrVersionMismatch`. |
+| [TestCheck_WrongKey](../tests/check_test.go) | Signature from wrong key is rejected before trusting manifest. |
+| [TestCompose_Backup](../tests/compose_test.go) | `Compose.Backup` invokes `docker compose exec -T db sh -c ...`. |
+| [TestCompose_Migrate](../tests/compose_test.go) | `Compose.Migrate` runs one-off `migrate` service with `APP_IMAGE`. |
+| [TestCompose_Pull](../tests/compose_test.go) | `Compose.Pull` invokes `docker pull`. |
+| [TestCompose_RunFails](../tests/compose_test.go) | Non-zero command exit surfaces error with stderr. |
+| [TestCompose_Switch](../tests/compose_test.go) | `Compose.Switch` updates `APP_IMAGE` in `.env` and recreates `app`. |
+| [TestCompose_SwitchAddsMissingKey](../tests/compose_test.go) | `Compose.Switch` appends `APP_IMAGE` when missing from `.env`. |
+| [TestComposeFile_AcceptsRepoSymbols](../tests/composefile_test.go) | `ComposeFile` accepts valid app, domain, and repo values. |
+| [TestComposeFile_DatabaseName](../tests/composefile_test.go) | Database name replaces dashes with underscores. |
+| [TestComposeFile_Golden](../tests/composefile_test.go) | `ComposeFile` output matches golden `compose.golden.yaml`. |
+| [TestComposeFile_NameCheckedFirst](../tests/composefile_test.go) | Invalid app name fails before checking domain or repo. |
+| [TestComposeFile_RejectsDomain](../tests/composefile_test.go) | Invalid domain returns `ErrAppDomain`. |
+| [TestComposeFile_RejectsName](../tests/composefile_test.go) | Invalid app name returns `ErrAppName`. |
+| [TestComposeFile_RejectsRepo](../tests/composefile_test.go) | Invalid repo returns `ErrAppRepo`. |
+| [TestComposeFile_UsesLayoutNames](../tests/composefile_test.go) | Generated compose uses constants from `layout.go`. |
+| [TestServer_ID](../tests/composefile_test.go) | Server identity helper formats expected ID. |
+| [TestGitHub_Download](../tests/github_test.go) | `GitHubReleases.Download` downloads release asset with auth header. |
+| [TestGitHub_Latest](../tests/github_test.go) | `GitHubReleases.Latest` fetches latest release metadata. |
+| [TestGitHub_NotFound](../tests/github_test.go) | Missing release returns error. |
+| [TestHandler_ApplyAccepted](../tests/handler_test.go) | `POST /apply` with available update returns `202 Accepted`. |
+| [TestHandler_ApplyNothing](../tests/handler_test.go) | `POST /apply` with nothing pending returns `409 Conflict`. |
+| [TestHandler_Check](../tests/handler_test.go) | `POST /check` returns `200 OK` with updated status. |
+| [TestHandler_CheckFails](../tests/handler_test.go) | `POST /check` error returns `502 Bad Gateway`. |
+| [TestHandler_EmptyTokenDeniesAll](../tests/handler_test.go) | Empty supervisor token denies all requests with `401`. |
+| [TestHandler_NoToken](../tests/handler_test.go) | Missing Authorization header returns `401`. |
+| [TestHandler_Status](../tests/handler_test.go) | `GET /status` returns `200 OK` with JSON status. |
+| [TestHandler_UnknownPath](../tests/handler_test.go) | Unknown path returns `404 Not Found`. |
+| [TestHandler_WrongMethod](../tests/handler_test.go) | Wrong HTTP method returns `405 Method Not Allowed`. |
+| [TestHandler_WrongToken](../tests/handler_test.go) | Invalid bearer token returns `401`. |
+| [TestDecodePublicKey_RawAndBase64](../tests/install_test.go) | Public key decoder accepts raw PEM/DER and base64. |
+| [TestInstall_ProvisionsAndStarts](../tests/install_test.go) | `Install` provisions secrets, compose, `.env`, migrates, and starts stack. |
+| [TestInstall_Unhealthy](../tests/install_test.go) | `Install` returns `ErrUnhealthy` when app never becomes healthy. |
+| [TestInstall_ValidationErrors](../tests/install_test.go) | `Install` validates repo, key, and required tokens. |
+| [TestOpenSupervisor_AndBackupLoop](../tests/serve_test.go) | `OpenSupervisor` loads secrets/state and runs periodic backup loop. |
+| [TestOpenSupervisor_MissingFiles](../tests/serve_test.go) | `OpenSupervisor` fails clearly when required secret files are missing. |
+| [TestState_Corrupt](../tests/state_test.go) | Corrupt `state.json` returns parse error. |
+| [TestState_HasFailed](../tests/state_test.go) | `State.HasFailed` reports whether a version is in `Failed`. |
+| [TestState_MissingFile](../tests/state_test.go) | Missing `state.json` returns `os.ErrNotExist`. |
+| [TestState_RoundTrip](../tests/state_test.go) | `State.Save` and `LoadState` round-trip all fields. |
+| [TestInstall_UnsignedSupervisorWritesNothing](../tests/supervisor_image_test.go) | Unsigned supervisor image aborts before writing files. |
+| [TestResolveSupervisorImage_Refuses](../tests/supervisor_image_test.go) | `ResolveSupervisorImage` refuses unsigned or mismatched images. |
+| [TestResolveSupervisorImage_SignedPinnedImage](../tests/supervisor_image_test.go) | `ResolveSupervisorImage` returns pinned digest for signed release. |
+| [TestSupervisor_ApplyHealthy](../tests/supervisor_test.go) | `Supervisor.Apply` updates state and returns to `PhaseIdle`. |
+| [TestSupervisor_ApplyNothing](../tests/supervisor_test.go) | `Supervisor.Apply` without available version returns `ErrNothingToApply`. |
+| [TestSupervisor_ApplyUnhealthy](../tests/supervisor_test.go) | `Supervisor.Apply` enters `PhaseRolledBack` on unhealthy switch. |
+| [TestSupervisor_CheckError](../tests/supervisor_test.go) | `Supervisor.Check` records error and returns to `PhaseIdle`. |
+| [TestSupervisor_CheckFindsVersion](../tests/supervisor_test.go) | `Supervisor.Check` enters `PhaseAvailable` when update exists. |
+| [TestSupervisor_CheckNothingNewer](../tests/supervisor_test.go) | `Supervisor.Check` returns to `PhaseIdle` when up to date. |
+| [TestSupervisor_StartsIdle](../tests/supervisor_test.go) | `NewSupervisor` starts in `PhaseIdle`. |
+| [TestTarget_Check_HealthyAndUnhealthy](../tests/target_test.go) | `Target.Check` validates running stack health. |
+| [TestTarget_Check_Secrets](../tests/target_test.go) | `Target.Check` verifies required secret files exist. |
+| [TestTarget_Validation](../tests/target_test.go) | `NewTarget` validates `RootDir` and target configuration. |
+| [TestReleaseWorkflowIsInSync](../tests/workflow_sync_test.go) | `.github/workflows/release.yml` matches `gorelease.BinaryRelease`. |
+| [TestRestore_StepsInOrder](../tests/restore_test.go) | `Applier.Restore` runs `Backup`, `StopService(app)`, `RecreateEmptyDatabase`, `LoadSQL(file)`, `LoadSQL(AppUserGrantsSQL)`, `Migrate`, `Switch`, and `Healthy` in order. |
+| [TestRestore_FailedLoadPutsBackPreviousDatabase](../tests/restore_test.go) | If loading the SQL file fails after dropping the database, `Restore` performs one rescue pass with the pre-restore backup and returns `ErrRestoreFailed`. |
+| [TestRestore_RejectsFileOutsideBackups](../tests/restore_test.go) | Paths outside `backups/`, non-`.sql` extensions, and missing files return `ErrRestoreFileNotInBackups` without calling `Engine`. |
+| [TestRestore_BusyWhileApplying](../tests/restore_test.go) | `Supervisor.Restore` returns `ErrBusy` while another operation is running. |
+| [TestHandler_Restore](../tests/restore_test.go) | `POST /restore` returns `401` without token and `200` with a valid token and backup file. |
+| [TestInitDBSQL_SameTextAfterSplit](../tests/restore_test.go) | `InitDBSQL` produces the exact same SQL after splitting into `createAppUserSQL` and `AppUserGrantsSQL`. |
+| [TestUpdates_ReadReturnsStatus](../tests/updates_test.go) | `SoftwareUpdate.Read` returns a single row with running version, waiting version, and phase. |
+| [TestUpdates_ReadWhenUpdateServiceDown](../tests/updates_test.go) | `SoftwareUpdate.Read` returns `ErrUpdateServiceDown` when `UpdateStatus` fails. |
+| [TestUpdates_TaskAppliesWhenNobodyIsSignedIn](../tests/updates_test.go) | Periodic task applies a waiting update when `signedInBrowserCount()` is `0`. |
+| [TestUpdates_TaskWaitsWhileSomeoneIsSignedIn](../tests/updates_test.go) | Periodic task skips applying while browsers are signed in. |
+| [TestUpdates_ApplyButtonWorksWhileSomeoneIsSignedIn](../tests/updates_test.go) | `SoftwareUpdateApply.Create` applies the waiting update even when browsers are signed in. |
+| [TestUpdates_ApplyNothingPending](../tests/updates_test.go) | `SoftwareUpdateApply.Create` returns `ErrNothingPending` when phase is `idle`. |
+| [TestUpdates_SupervisorClient](../tests/updates_test.go) | `SupervisorClient` sends `Authorization: Bearer` token and maps 401/transport errors to `ErrUpdateServiceDown`. |

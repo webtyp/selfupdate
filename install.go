@@ -95,17 +95,27 @@ func ParseComposeApp(compose []byte) (name, domain string, err error) {
 // and grants it DML on tables and USAGE/SELECT on sequences created by <db>_owner.
 // Example: sql := selfupdate.InitDBSQL("acme_shop", appPassword)
 func InitDBSQL(db, appPassword string) string {
+	return createAppUserSQL(db, appPassword) + AppUserGrantsSQL(db)
+}
+
+func createAppUserSQL(db, appPassword string) string {
+	appRole := db + "_app"
+	escaped := strings.ReplaceAll(appPassword, "'", "''")
+	return fmt.Sprintf("CREATE ROLE %s WITH LOGIN PASSWORD '%s';\n", appRole, escaped)
+}
+
+// AppUserGrantsSQL returns the SQL grants for <db>_app over tables and sequences owned by <db>_owner.
+// Example: sql := selfupdate.AppUserGrantsSQL("acme_shop")
+func AppUserGrantsSQL(db string) string {
 	appRole := db + "_app"
 	ownerRole := db + "_owner"
-	escaped := strings.ReplaceAll(appPassword, "'", "''")
-	return fmt.Sprintf(`CREATE ROLE %s WITH LOGIN PASSWORD '%s';
-GRANT CONNECT ON DATABASE %s TO %s;
+	return fmt.Sprintf(`GRANT CONNECT ON DATABASE %s TO %s;
 GRANT USAGE ON SCHEMA public TO %s;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO %s;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO %s;
 ALTER DEFAULT PRIVILEGES FOR ROLE %s IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO %s;
 ALTER DEFAULT PRIVILEGES FOR ROLE %s IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO %s;
-`, appRole, escaped, db, appRole, appRole, appRole, appRole, ownerRole, appRole, ownerRole, appRole)
+`, db, appRole, appRole, appRole, appRole, ownerRole, appRole, ownerRole, appRole)
 }
 
 // InstallConfig holds the inputs and injectable seams for first-time installation on a server.
