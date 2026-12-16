@@ -140,3 +140,4 @@ For all exported path/env constants and sentinel errors, see [layout.go](layout.
 | 5 | [docs/diagrams/PHASES.md](docs/diagrams/PHASES.md) | **How do HTTP calls move the supervisor state?** Transitions between `idle`, `checking`, `available`, `applying`, `rolled_back`, and `backing_up`. |
 | 6 | [docs/diagrams/CHECK_FLOW.md](docs/diagrams/CHECK_FLOW.md) | **How is a GitHub Release verified?** Tag comparison, failed blocklist, P-256 signature verification, and `compose.yaml` digest check. |
 | 7 | [docs/diagrams/APPLY_FLOW.md](docs/diagrams/APPLY_FLOW.md) | **How does an update switch containers and roll back?** Database backup, digest pull, migration, health polling, and automatic rollback. |
+| 8 | [docs/diagrams/PLACEMENT.md](docs/diagrams/PLACEMENT.md) | **Where does `selfupdate` sit in the ecosystem?** Root module dependencies, isolated `tests/go.mod`, and consumers (`app`, `gorelease`). |

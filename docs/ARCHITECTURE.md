@@ -34,6 +34,7 @@ For the ecosystem-wide design rationale behind self-hosted deployments, see [SEL
 | `install.go` | Implements `Install(InstallConfig)`, `DecodePublicKey`, `ParseComposeApp`, and `InitDBSQL` for first-time server provisioning. | [diagrams/INSTALL_FLOW.md](diagrams/INSTALL_FLOW.md) |
 | `serve.go` | Implements `OpenSupervisor` and `RunBackupLoop` for the long-running supervisor container. | [diagrams/SERVE_FLOW.md](diagrams/SERVE_FLOW.md) |
 | `cmd/selfupdate/main.go` | CLI entry point dispatching `selfupdate install <owner/repo>` and `selfupdate serve <owner/repo> <app>`. | [diagrams/INSTALL_FLOW.md](diagrams/INSTALL_FLOW.md), [diagrams/SERVE_FLOW.md](diagrams/SERVE_FLOW.md) |
+| `tests/go.mod` | Separate test module (`webtyp.com/selfupdate/tests`) isolating release-workflow sync dependencies (`gorelease`, `ghaction`) so the root module stays free of external and build/UI dependencies. | [diagrams/PLACEMENT.md](diagrams/PLACEMENT.md) |
 
 ### 2.2 Server Directory Layout (`/opt/<app>/`)
 
