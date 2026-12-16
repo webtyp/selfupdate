@@ -21,3 +21,11 @@ const (
 	// ErrNothingPending: apply was requested with no waiting version.
 	ErrNothingPending model.Conflict = "updates: no version is waiting to be applied"
 )
+
+// mapServiceErr maps transport/unknown errors to ErrUpdateServiceDown while preserving ErrNothingPending.
+func mapServiceErr(err error) error {
+	if err == nil || errors.Is(err, ErrNothingPending) || errors.Is(err, ErrUpdateServiceDown) {
+		return err
+	}
+	return ErrUpdateServiceDown
+}

@@ -97,7 +97,7 @@ sudo docker compose -f /opt/shop/compose.yaml exec selfupdate \
 ```go
 // config/backend/backend.go
 {Name: updates.Definition.Name, Build: func(d backend.Deps) (model.ModuleNaming, error) {
-	return updates.New(d.DB, d.IDs, updates.NewSupervisorClient(updates.SupervisorURL, env.Get("SUPERVISOR_TOKEN")), d.SignedInBrowserCount, d.TenantID)
+	return updates.New(d.DB, d.IDs, backend.NewSupervisorClient(backend.SupervisorURL, env.Get("SUPERVISOR_TOKEN")), d.SignedInBrowserCount, d.TenantID)
 }},
 ```
 

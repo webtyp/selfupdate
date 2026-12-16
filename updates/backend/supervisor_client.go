@@ -1,10 +1,11 @@
-package updates
+package backend
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"strings"
+
+	"webtyp.com/selfupdate/updates"
 )
 
 // SupervisorURL is the internal Docker Compose address of the selfupdate supervisor.
@@ -16,8 +17,8 @@ const (
 	pathApply  = "/apply"
 )
 
-// SupervisorClient implements UpdateService over HTTP against the selfupdate supervisor.
-// Example: c := updates.NewSupervisorClient(updates.SupervisorURL, token)
+// SupervisorClient implements updates.UpdateService over HTTP against the selfupdate supervisor.
+// Example: c := backend.NewSupervisorClient(backend.SupervisorURL, token)
 type SupervisorClient struct {
 	URL    string
 	Token  string
@@ -43,29 +44,29 @@ func (c *SupervisorClient) httpClient() *http.Client {
 func (c *SupervisorClient) do(method, path string) (*http.Response, error) {
 	req, err := http.NewRequest(method, c.URL+path, nil)
 	if err != nil {
-		return nil, ErrUpdateServiceDown
+		return nil, updates.ErrUpdateServiceDown
 	}
 	req.Header.Set("Authorization", "Bearer "+c.Token)
 	resp, err := c.httpClient().Do(req)
 	if err != nil {
-		return nil, ErrUpdateServiceDown
+		return nil, updates.ErrUpdateServiceDown
 	}
 	return resp, nil
 }
 
 // UpdateStatus queries GET /status on the supervisor.
-func (c *SupervisorClient) UpdateStatus() (UpdateStatus, error) {
+func (c *SupervisorClient) UpdateStatus() (updates.UpdateStatus, error) {
 	resp, err := c.do(http.MethodGet, pathStatus)
 	if err != nil {
-		return UpdateStatus{}, err
+		return updates.UpdateStatus{}, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return UpdateStatus{}, ErrUpdateServiceDown
+		return updates.UpdateStatus{}, updates.ErrUpdateServiceDown
 	}
-	var st UpdateStatus
+	var st updates.UpdateStatus
 	if err := json.NewDecoder(resp.Body).Decode(&st); err != nil {
-		return UpdateStatus{}, ErrUpdateServiceDown
+		return updates.UpdateStatus{}, updates.ErrUpdateServiceDown
 	}
 	return st, nil
 }
@@ -78,7 +79,7 @@ func (c *SupervisorClient) CheckForUpdate() error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return ErrUpdateServiceDown
+		return updates.ErrUpdateServiceDown
 	}
 	return nil
 }
@@ -92,18 +93,10 @@ func (c *SupervisorClient) ApplyUpdate() error {
 	defer resp.Body.Close()
 	switch {
 	case resp.StatusCode == http.StatusConflict:
-		return ErrNothingPending
+		return updates.ErrNothingPending
 	case resp.StatusCode >= http.StatusBadRequest:
-		return ErrUpdateServiceDown
+		return updates.ErrUpdateServiceDown
 	default:
 		return nil
 	}
-}
-
-// mapServiceErr maps transport/unknown errors to ErrUpdateServiceDown while preserving ErrNothingPending.
-func mapServiceErr(err error) error {
-	if err == nil || errors.Is(err, ErrNothingPending) || errors.Is(err, ErrUpdateServiceDown) {
-		return err
-	}
-	return ErrUpdateServiceDown
 }

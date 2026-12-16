@@ -12,6 +12,7 @@ import (
 	"webtyp.com/orm"
 	"webtyp.com/router"
 	"webtyp.com/selfupdate/updates"
+	updatesbackend "webtyp.com/selfupdate/updates/backend"
 	"webtyp.com/storage/mem"
 	"webtyp.com/time"
 )
@@ -175,7 +176,7 @@ func TestUpdates_SupervisorClient(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	okClient := updates.NewSupervisorClient(srv.URL, "tok")
+	okClient := updatesbackend.NewSupervisorClient(srv.URL, "tok")
 	st, err := okClient.UpdateStatus()
 	if err != nil {
 		t.Fatalf("UpdateStatus: %v", err)
@@ -184,7 +185,7 @@ func TestUpdates_SupervisorClient(t *testing.T) {
 		t.Fatalf("unexpected status: %+v", st)
 	}
 
-	badClient := updates.NewSupervisorClient(srv.URL, "wrong")
+	badClient := updatesbackend.NewSupervisorClient(srv.URL, "wrong")
 	_, err = badClient.UpdateStatus()
 	if !errors.Is(err, updates.ErrUpdateServiceDown) {
 		t.Fatalf("bad token err = %v, want ErrUpdateServiceDown", err)

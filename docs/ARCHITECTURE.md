@@ -132,7 +132,7 @@ Every 24 hours (`BackupInterval`), `RunBackupLoop` invokes `Supervisor.Backup()`
 
 ### 3.9 App-side module — [diagram](diagrams/UPDATES.md)
 
-The app imports only `selfupdate/updates` and `selfupdate/updates/ui` (never the root `selfupdate` package, so Docker stays out of the app binary). `updates.New` receives `d.DB`, `d.IDs`, `updates.NewSupervisorClient(updates.SupervisorURL, token)`, `d.SignedInBrowserCount`, and `d.TenantID`. Its `Definition` declares `Uses: []model.ModuleUse{model.ManagesEverything}` so only administrators see the «Updates» screen. Its periodic task (`*/5 * * * *`) checks for updates and applies automatically when `signedInBrowserCount() == 0`; when browsers are signed in, the administrator can still apply from the UI button.
+The app imports `selfupdate/updates`, `selfupdate/updates/backend` (server), and `selfupdate/updates/ui` (never the root `selfupdate` package, so Docker stays out of the app binary). `updates.New` receives `d.DB`, `d.IDs`, `backend.NewSupervisorClient(backend.SupervisorURL, token)`, `d.SignedInBrowserCount`, and `d.TenantID`. Its `Definition` declares `Uses: []model.ModuleUse{model.ManagesEverything}` so only administrators see the «Updates» screen. Its periodic task (`*/5 * * * *`) checks for updates and applies automatically when `signedInBrowserCount() == 0`; when browsers are signed in, the administrator can still apply from the UI button.
 
 ---
 

@@ -7,7 +7,7 @@ import (
 )
 
 // Module serves the app-side "Updates" screen, commands, and periodic check task.
-// Example: mod, err := updates.New(db, ids, updates.NewSupervisorClient(updates.SupervisorURL, tok), d.SignedInBrowserCount, d.TenantID)
+// Example: mod, err := updates.New(db, ids, backend.NewSupervisorClient(backend.SupervisorURL, tok), d.SignedInBrowserCount, d.TenantID)
 type Module struct {
 	service              UpdateService
 	signedInBrowserCount func() int
