@@ -6,21 +6,20 @@ go 1.27.4
 
 replace webtyp.com/selfupdate => ..
 
-replace webtyp.com/update => ../../update
-
 require (
 	webtyp.com/crypto v0.0.34
 	webtyp.com/deploy v0.2.123
 	webtyp.com/ghaction v0.1.2
 	webtyp.com/gorelease v0.1.84
 	webtyp.com/lang v0.1.25
-	webtyp.com/selfupdate v0.0.24
-	webtyp.com/update v0.0.14
+	webtyp.com/selfupdate v0.0.67
+	webtyp.com/update v0.0.16
 )
 
 require (
 	github.com/HugoSmits86/nativewebp v1.2.1 // indirect
 	github.com/disintegration/imaging v1.6.2 // indirect
+	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/tdewolff/parse/v2 v2.25.0 // indirect
 	golang.org/x/image v0.45.0 // indirect
 	golang.org/x/mod v0.43.0 // indirect
