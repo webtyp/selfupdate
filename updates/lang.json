@@ -1,0 +1,23 @@
+{
+  "languages": ["es", "zh", "hi", "ar", "pt", "fr", "de", "ru"],
+  "keys": {
+    "Apply update": ["Aplicar actualización", "应用更新", "अपडेट लागू करें", "تطبيق التحديث", "Aplicar atualização", "Appliquer la mise à jour", "Aktualisierung anwenden", "Применить обновление"],
+    "Applying update": ["Aplicando actualización", "正在应用更新", "अपडेट लागू हो रहा है", "جارٍ تطبيق التحديث", "Aplicando atualização", "Application de la mise à jour", "Aktualisierung wird angewendet", "Применение обновления"],
+    "Available version": ["Versión disponible", "可用版本", "उपलब्ध संस्करण", "الإصدار المتاح", "Versão disponível", "Version disponible", "Verfügbare Version", "Доступная версия"],
+    "Backing up database": ["Respaldando base de datos", "正在备份数据库", "डेटाबेस बैकअप हो रहा है", "نسخ احتياطي لقاعدة البيانات", "Fazendo backup do banco de dados", "Sauvegarde de la base de données", "Datenbank wird gesichert", "Резервное копирование базы данных"],
+    "Check now": ["Buscar ahora", "立即检查", "अभी जांचें", "تحقق الآن", "Verificar agora", "Vérifier maintenant", "Jetzt prüfen", "Проверить сейчас"],
+    "Checking for updates": ["Buscando actualizaciones", "正在检查更新", "अपडेट की जांच हो रही है", "جارٍ البحث عن تحديثات", "Verificando atualizações", "Recherche de mises à jour", "Suche nach Aktualisierungen", "Поиск обновлений"],
+    "Current version": ["Versión actual", "当前版本", "वर्तमान संस्करण", "الإصدار الحالي", "Versão atual", "Version actuelle", "Aktuelle Version", "Текущая версия"],
+    "None": ["Ninguna", "无", "कोई नहीं", "لا شيء", "Nenhuma", "Aucune", "Keine", "Нет"],
+    "Restoring database": ["Restaurando base de datos", "正在恢复数据库", "डेटाबेस पुनर्स्थापित हो रहा है", "استعادة قاعدة البيانات", "Restaurando banco de dados", "Restauration de la base de données", "Datenbank wird wiederhergestellt", "Восстановление базы данных"],
+    "Rolled back to previous version": ["Revertido a la versión anterior", "已回滚到上一版本", "पिछले संस्करण पर वापस लौटा", "تم الرجوع إلى الإصدار السابق", "Revertido para a versão anterior", "Revenu à la version précédente", "Auf vorherige Version zurückgesetzt", "Откат к предыдущей версии"],
+    "Status": ["Estado", "状态", "स्थिति", "الحالة", "Status", "Statut", "Status", "Статус"],
+    "Up to date": ["Al día", "已是最新", "अद्यतित", "مُحدّث", "Atualizado", "À jour", "Aktuell", "Актуально"],
+    "Update available": ["Actualización disponible", "有可用更新", "अपडेट उपलब्ध है", "يتوفر تحديث", "Atualização disponível", "Mise à jour disponible", "Aktualisierung verfügbar", "Доступно обновление"],
+    "Updates": ["Actualizaciones", "更新", "अपडेट", "التحديثات", "Atualizações", "Mises à jour", "Aktualisierungen", "Обновления"],
+    "requested at": ["solicitado el", "请求时间", "अनुरोध समय", "وقت الطلب", "solicitado em", "demandé le", "angefordert am", "запрошено"],
+    "requested by": ["solicitado por", "请求者", "अनुरोधकर्ता", "طلب بواسطة", "solicitado por", "demandé par", "angefordert von", "запрошено пользователем"],
+    "updates: no version is waiting to be applied": ["No hay ninguna versión pendiente por aplicar", "没有等待应用的版本", "लागू करने के लिए कोई संस्करण प्रतीक्षारत नहीं है", "لا يوجد إصدار بانتظار التطبيق", "Nenhuma versão aguardando aplicação", "Aucune version en attente d'application", "Keine Version wartet auf Anwendung", "Нет версии, ожидающей применения"],
+    "updates: the update service does not answer": ["El servicio de actualizaciones no responde", "更新服务无响应", "अपडेट सेवा उत्तर नहीं दे रही है", "خدمة التحديثات لا تستجيب", "O serviço de atualizações não responde", "Le service de mise à jour ne répond pas", "Der Aktualisierungsdienst antwortet nicht", "Служба обновлений не отвечает"]
+  }
+}

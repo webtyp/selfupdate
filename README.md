@@ -92,6 +92,15 @@ sudo docker compose -f /opt/shop/compose.yaml exec selfupdate \
   selfupdate restore shop backup.sql
 ```
 
+### Step 3b: Mount the App-Side "Updates" Screen (`selfupdate/updates`)
+
+```go
+// config/backend/backend.go
+{Name: updates.Definition.Name, Build: func(d backend.Deps) (model.ModuleNaming, error) {
+	return updates.New(d.DB, d.IDs, updates.NewSupervisorClient(updates.SupervisorURL, env.Get("SUPERVISOR_TOKEN")), d.SignedInBrowserCount, d.TenantID)
+}},
+```
+
 ### Step 4: Generate `compose.yaml` from Go
 
 To generate or inspect the canonical `compose.yaml` ([composefile.go](composefile.go)) in Go tooling:

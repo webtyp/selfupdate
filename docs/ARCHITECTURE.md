@@ -130,6 +130,10 @@ Every 24 hours (`BackupInterval`), `RunBackupLoop` invokes `Supervisor.Backup()`
 
 `selfupdate restore <app> <file>` sends `POST /restore` (`{"file":"<file>"}`) with the supervisor token so the supervisor owns the database lock (`PhaseRestoring`). `Applier.Restore` validates that `<file>` is a plain `.sql` inside `/opt/<app>/backups/`, takes a pre-restore backup, stops `app`, drops and recreates the database, loads `<file>` and `AppUserGrantsSQL`, runs `Migrate` and `Switch` with `state.Image`, and polls `Healthy()`. If any step fails after dropping the database, it performs a single rescue pass with the pre-restore backup and returns `ErrRestoreFailed`.
 
+### 3.9 App-side module — [diagram](diagrams/UPDATES.md)
+
+The app imports only `selfupdate/updates` and `selfupdate/updates/ui` (never the root `selfupdate` package, so Docker stays out of the app binary). `updates.New` receives `d.DB`, `d.IDs`, `updates.NewSupervisorClient(updates.SupervisorURL, token)`, `d.SignedInBrowserCount`, and `d.TenantID`. Its `Definition` declares `Uses: []model.ModuleUse{model.ManagesEverything}` so only administrators see the «Updates» screen. Its periodic task (`*/5 * * * *`) checks for updates and applies automatically when `signedInBrowserCount() == 0`; when browsers are signed in, the administrator can still apply from the UI button.
+
 ---
 
 ## 4. Security Boundaries & Contracts
