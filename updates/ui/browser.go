@@ -15,8 +15,9 @@ import (
 
 // ID and Label identify the Updates screen in the app menu.
 const (
-	ID              = "software_update"
-	Label lang.Text = "Updates"
+	ID                    = "software_update"
+	Label       lang.Text = "Updates"
+	descUpdates lang.Text = "Check for software updates and apply a waiting release."
 )
 
 const (
@@ -41,9 +42,10 @@ const nameUpdatesView = widget.Name("updatesview")
 func Screens(d view.BrowserDeps) []view.Screen {
 	return []view.Screen{
 		{
-			ID:         ID,
-			Label:      Label,
-			Icon:       ID,
+			ID:          ID,
+			Label:       Label,
+			Help:        descUpdates,
+			Icon:        ID,
 			Permission:  model.ResourceOf(&updates.SoftwareUpdateModel),
 			PrimaryCard: newUpdatesView(d.Caller),
 		},
@@ -73,8 +75,8 @@ func newUpdatesView(caller router.Caller) *updatesView {
 	}
 }
 
-func (v *updatesView) WidgetName() widget.Name { return nameUpdatesView }
-func (v *updatesView) WidgetKind() widget.Kind { return widget.Region }
+func (v *updatesView) WidgetName() widget.Name     { return nameUpdatesView }
+func (v *updatesView) WidgetKind() widget.Kind     { return widget.Region }
 func (v *updatesView) UseNotifier(n view.Notifier) { v.notifier = n }
 
 func (v *updatesView) Activate() {

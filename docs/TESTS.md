@@ -92,3 +92,4 @@
 | [TestUpdates_ApplyButtonWorksWhileSomeoneIsSignedIn](../tests/updates_test.go) | `SoftwareUpdateApply.Create` applies the waiting update even when browsers are signed in. |
 | [TestUpdates_ApplyNothingPending](../tests/updates_test.go) | `SoftwareUpdateApply.Create` returns `ErrNothingPending` when phase is `idle`. |
 | [TestUpdates_SupervisorClient](../tests/updates_test.go) | `SupervisorClient` sends `Authorization: Bearer` token and maps 401/transport errors to `ErrUpdateServiceDown`. |
+| [TestUpdates_ScreensValidate](../tests/updates_test.go) | Every screen returned by `updates/ui.Screens` passes `Validate()`. |

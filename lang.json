@@ -1,0 +1,29 @@
+{
+  "languages": ["es", "zh", "hi", "ar", "pt", "fr", "de", "ru"],
+  "keys": {
+    "Apply update": ["", "", "", "", "", "", "", ""],
+    "Applying update": ["", "", "", "", "", "", "", ""],
+    "Available version": ["", "", "", "", "", "", "", ""],
+    "Backing up database": ["", "", "", "", "", "", "", ""],
+    "Check for software updates and apply a waiting release.": ["", "", "", "", "", "", "", ""],
+    "Check now": ["", "", "", "", "", "", "", ""],
+    "Checking for updates": ["", "", "", "", "", "", "", ""],
+    "Current version": ["", "", "", "", "", "", "", ""],
+    "Enter the public key and tokens when prompted": ["", "", "", "", "", "", "", ""],
+    "Generate publisher key: gorelease key": ["", "", "", "", "", "", "", ""],
+    "None": ["", "", "", "", "", "", "", ""],
+    "Required by the server environment": ["", "", "", "", "", "", "", ""],
+    "Restoring database": ["", "", "", "", "", "", "", ""],
+    "Rolled back to previous version": ["", "", "", "", "", "", "", ""],
+    "SSH into the host server": ["", "", "", "", "", "", "", ""],
+    "Server installation": ["", "", "", "", "", "", "", ""],
+    "Status": ["", "", "", "", "", "", "", ""],
+    "Up to date": ["", "", "", "", "", "", "", ""],
+    "Update available": ["", "", "", "", "", "", "", ""],
+    "Updates": ["", "", "", "", "", "", "", ""],
+    "requested at": ["", "", "", "", "", "", "", ""],
+    "requested by": ["", "", "", "", "", "", "", ""],
+    "updates: no version is waiting to be applied": ["", "", "", "", "", "", "", ""],
+    "updates: the update service does not answer": ["", "", "", "", "", "", "", ""]
+  }
+}

@@ -13,8 +13,10 @@ import (
 	"webtyp.com/router"
 	"webtyp.com/selfupdate/updates"
 	updatesbackend "webtyp.com/selfupdate/updates/backend"
+	updatesui "webtyp.com/selfupdate/updates/ui"
 	"webtyp.com/storage/mem"
 	"webtyp.com/time"
+	"webtyp.com/view"
 )
 
 type fakeIDGen struct{ n int }
@@ -189,5 +191,17 @@ func TestUpdates_SupervisorClient(t *testing.T) {
 	_, err = badClient.UpdateStatus()
 	if !errors.Is(err, updates.ErrUpdateServiceDown) {
 		t.Fatalf("bad token err = %v, want ErrUpdateServiceDown", err)
+	}
+}
+
+func TestUpdates_ScreensValidate(t *testing.T) {
+	screens := updatesui.Screens(view.BrowserDeps{})
+	if len(screens) == 0 {
+		t.Fatal("expected at least one screen")
+	}
+	for _, s := range screens {
+		if err := s.Validate(); err != nil {
+			t.Fatalf("screen %q Validate: %v", s.ID, err)
+		}
 	}
 }

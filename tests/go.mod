@@ -20,6 +20,7 @@ require (
 	webtyp.com/storage v0.2.9
 	webtyp.com/time v0.6.8
 	webtyp.com/update v0.0.16
+	webtyp.com/view v0.6.127
 )
 
 require (
@@ -41,8 +42,10 @@ require (
 	webtyp.com/country v0.0.2 // indirect
 	webtyp.com/css v0.4.42 // indirect
 	webtyp.com/dbus v0.1.1 // indirect
+	webtyp.com/ddl v0.0.64 // indirect
 	webtyp.com/definitioncheck v0.0.16 // indirect
 	webtyp.com/device v0.1.3 // indirect
+	webtyp.com/document v0.0.3 // indirect
 	webtyp.com/dom v0.13.41 // indirect
 	webtyp.com/escape v0.1.0 // indirect
 	webtyp.com/events v0.1.22 // indirect
@@ -70,4 +73,5 @@ require (
 	webtyp.com/tinygo v1.0.2 // indirect
 	webtyp.com/unixid v0.3.6 // indirect
 	webtyp.com/webauthn v0.1.16 // indirect
+	webtyp.com/widget v0.6.61 // indirect
 )
