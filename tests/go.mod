@@ -7,20 +7,20 @@ go 1.27.4
 replace webtyp.com/selfupdate => ..
 
 require (
-	webtyp.com/crud v0.0.50
+	webtyp.com/crud v0.0.51
 	webtyp.com/crypto v0.0.34
 	webtyp.com/deploy v0.2.123
 	webtyp.com/ghaction v0.1.2
 	webtyp.com/gorelease v0.1.88
 	webtyp.com/lang v0.1.25
 	webtyp.com/model v0.2.35
-	webtyp.com/orm v0.12.73
-	webtyp.com/router v0.5.25
+	webtyp.com/orm v0.12.74
+	webtyp.com/router v0.5.26
 	webtyp.com/selfupdate v0.0.68
 	webtyp.com/storage v0.2.14
 	webtyp.com/time v0.6.8
 	webtyp.com/update v0.0.16
-	webtyp.com/view v0.6.128
+	webtyp.com/view v0.6.129
 )
 
 require (

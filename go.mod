@@ -3,20 +3,20 @@ module webtyp.com/selfupdate
 go 1.27.4
 
 require (
-	webtyp.com/crud v0.0.50
+	webtyp.com/crud v0.0.51
 	webtyp.com/deploy v0.2.120
 	webtyp.com/dom v0.13.41
 	webtyp.com/html v0.0.41
 	webtyp.com/lang v0.1.25
 	webtyp.com/model v0.2.35
 	webtyp.com/msgtype v0.1.2
-	webtyp.com/orm v0.12.73
-	webtyp.com/router v0.5.25
+	webtyp.com/orm v0.12.74
+	webtyp.com/router v0.5.26
 	webtyp.com/schedule v0.0.2
 	webtyp.com/svg v0.3.55
 	webtyp.com/time v0.6.8
 	webtyp.com/update v0.0.16
-	webtyp.com/view v0.6.128
+	webtyp.com/view v0.6.129
 	webtyp.com/widget v0.6.61
 )
 
