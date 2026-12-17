@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	webtyp.com/crud v0.0.55
 	webtyp.com/deploy v0.2.120
-	webtyp.com/dom v0.13.42
+	webtyp.com/dom v0.13.47
 	webtyp.com/html v0.0.41
 	webtyp.com/lang v0.1.25
 	webtyp.com/model v0.2.36
@@ -16,7 +16,7 @@ require (
 	webtyp.com/svg v0.3.55
 	webtyp.com/time v0.6.8
 	webtyp.com/update v0.0.16
-	webtyp.com/view v0.6.135
+	webtyp.com/view v0.6.136
 	webtyp.com/widget v0.6.61
 )
 

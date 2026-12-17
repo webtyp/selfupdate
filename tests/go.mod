@@ -20,7 +20,7 @@ require (
 	webtyp.com/storage v0.2.16
 	webtyp.com/time v0.6.8
 	webtyp.com/update v0.0.16
-	webtyp.com/view v0.6.135
+	webtyp.com/view v0.6.136
 )
 
 require (
@@ -46,7 +46,7 @@ require (
 	webtyp.com/definitioncheck v0.0.18 // indirect
 	webtyp.com/device v0.1.3 // indirect
 	webtyp.com/document v0.0.6 // indirect
-	webtyp.com/dom v0.13.42 // indirect
+	webtyp.com/dom v0.13.47 // indirect
 	webtyp.com/escape v0.1.0 // indirect
 	webtyp.com/events v0.1.23 // indirect
 	webtyp.com/fetch v0.1.34 // indirect
