@@ -68,7 +68,7 @@ require (
 	webtyp.com/pwa v0.2.61 // indirect
 	webtyp.com/schedule v0.0.2 // indirect
 	webtyp.com/securityevent v0.0.10 // indirect
-	webtyp.com/sitec v0.2.138 // indirect
+	webtyp.com/sitec v0.2.139 // indirect
 	webtyp.com/svg v0.3.55 // indirect
 	webtyp.com/tinygo v1.0.2 // indirect
 	webtyp.com/unixid v0.3.6 // indirect
