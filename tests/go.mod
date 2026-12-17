@@ -69,7 +69,7 @@ require (
 	webtyp.com/schedule v0.0.4 // indirect
 	webtyp.com/securityevent v0.0.12 // indirect
 	webtyp.com/sitec v0.2.144 // indirect
-	webtyp.com/svg v0.3.55 // indirect
+	webtyp.com/svg v0.3.56 // indirect
 	webtyp.com/tinygo v1.0.2 // indirect
 	webtyp.com/unixid v0.3.7 // indirect
 	webtyp.com/widget v0.6.61 // indirect

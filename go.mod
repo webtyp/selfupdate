@@ -13,7 +13,7 @@ require (
 	webtyp.com/orm v0.12.78
 	webtyp.com/router v0.5.28
 	webtyp.com/schedule v0.0.4
-	webtyp.com/svg v0.3.55
+	webtyp.com/svg v0.3.56
 	webtyp.com/time v0.6.8
 	webtyp.com/update v0.0.16
 	webtyp.com/view v0.6.136
