@@ -16,7 +16,7 @@ require (
 	webtyp.com/svg v0.3.55
 	webtyp.com/time v0.6.8
 	webtyp.com/update v0.0.16
-	webtyp.com/view v0.6.127
+	webtyp.com/view v0.6.128
 	webtyp.com/widget v0.6.61
 )
 
@@ -29,7 +29,7 @@ require (
 	webtyp.com/crypto v0.0.34 // indirect
 	webtyp.com/ddl v0.0.66 // indirect
 	webtyp.com/definitioncheck v0.0.17 // indirect
-	webtyp.com/document v0.0.3 // indirect
+	webtyp.com/document v0.0.5 // indirect
 	webtyp.com/escape v0.1.0 // indirect
 	webtyp.com/events v0.1.22 // indirect
 	webtyp.com/files v0.0.4 // indirect
