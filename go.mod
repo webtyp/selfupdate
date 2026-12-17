@@ -3,20 +3,20 @@ module webtyp.com/selfupdate
 go 1.27.4
 
 require (
-	webtyp.com/crud v0.0.51
+	webtyp.com/crud v0.0.52
 	webtyp.com/deploy v0.2.120
-	webtyp.com/dom v0.13.41
+	webtyp.com/dom v0.13.42
 	webtyp.com/html v0.0.41
 	webtyp.com/lang v0.1.25
 	webtyp.com/model v0.2.35
 	webtyp.com/msgtype v0.1.2
-	webtyp.com/orm v0.12.74
-	webtyp.com/router v0.5.26
+	webtyp.com/orm v0.12.75
+	webtyp.com/router v0.5.27
 	webtyp.com/schedule v0.0.2
 	webtyp.com/svg v0.3.55
 	webtyp.com/time v0.6.8
 	webtyp.com/update v0.0.16
-	webtyp.com/view v0.6.129
+	webtyp.com/view v0.6.130
 	webtyp.com/widget v0.6.61
 )
 
@@ -24,7 +24,7 @@ require (
 	webtyp.com/await v0.1.2 // indirect
 	webtyp.com/base64 v0.0.6 // indirect
 	webtyp.com/buildassets v0.0.1 // indirect
-	webtyp.com/calendar v0.1.0 // indirect
+	webtyp.com/calendar v0.1.1 // indirect
 	webtyp.com/country v0.0.2 // indirect
 	webtyp.com/crypto v0.0.34 // indirect
 	webtyp.com/ddl v0.0.66 // indirect
@@ -36,7 +36,7 @@ require (
 	webtyp.com/filetype v0.1.5 // indirect
 	webtyp.com/fmt v1.0.5 // indirect
 	webtyp.com/json v0.5.40 // indirect
-	webtyp.com/securityevent v0.0.10 // indirect
+	webtyp.com/securityevent v0.0.11 // indirect
 	webtyp.com/storage v0.2.14 // indirect
-	webtyp.com/unixid v0.3.6 // indirect
+	webtyp.com/unixid v0.3.7 // indirect
 )
