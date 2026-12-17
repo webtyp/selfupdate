@@ -14,7 +14,7 @@ require (
 	webtyp.com/gorelease v0.1.88
 	webtyp.com/lang v0.1.25
 	webtyp.com/model v0.2.36
-	webtyp.com/orm v0.12.77
+	webtyp.com/orm v0.12.78
 	webtyp.com/router v0.5.28
 	webtyp.com/selfupdate v0.0.69
 	webtyp.com/storage v0.2.16
