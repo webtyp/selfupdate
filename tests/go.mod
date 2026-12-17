@@ -11,7 +11,7 @@ require (
 	webtyp.com/crypto v0.0.34
 	webtyp.com/deploy v0.2.123
 	webtyp.com/ghaction v0.1.2
-	webtyp.com/gorelease v0.1.87
+	webtyp.com/gorelease v0.1.88
 	webtyp.com/lang v0.1.25
 	webtyp.com/model v0.2.35
 	webtyp.com/orm v0.12.73
