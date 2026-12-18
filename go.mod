@@ -6,7 +6,7 @@ require (
 	webtyp.com/crud v0.0.55
 	webtyp.com/deploy v0.2.120
 	webtyp.com/dom v0.13.47
-	webtyp.com/html v0.0.41
+	webtyp.com/html v0.0.42
 	webtyp.com/lang v0.1.25
 	webtyp.com/model v0.2.36
 	webtyp.com/msgtype v0.1.2
