@@ -15,16 +15,17 @@ require (
 	webtyp.com/schedule v0.0.4
 	webtyp.com/svg v0.3.56
 	webtyp.com/time v0.6.8
-	webtyp.com/update v0.0.16
+	webtyp.com/update v0.0.17
 	webtyp.com/view v0.6.136
 	webtyp.com/widget v0.6.61
 )
 
 require (
-	webtyp.com/await v0.1.2 // indirect
+	webtyp.com/await v0.1.3 // indirect
 	webtyp.com/base64 v0.0.6 // indirect
 	webtyp.com/buildassets v0.0.1 // indirect
 	webtyp.com/calendar v0.1.1 // indirect
+	webtyp.com/context v0.0.23 // indirect
 	webtyp.com/country v0.0.6 // indirect
 	webtyp.com/crypto v0.0.34 // indirect
 	webtyp.com/ddl v0.0.68 // indirect
@@ -35,6 +36,7 @@ require (
 	webtyp.com/files v0.0.4 // indirect
 	webtyp.com/filetype v0.1.5 // indirect
 	webtyp.com/fmt v1.0.5 // indirect
+	webtyp.com/js v0.1.14 // indirect
 	webtyp.com/json v0.5.40 // indirect
 	webtyp.com/securityevent v0.0.12 // indirect
 	webtyp.com/storage v0.2.16 // indirect

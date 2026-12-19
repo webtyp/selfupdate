@@ -19,7 +19,7 @@ require (
 	webtyp.com/selfupdate v0.0.69
 	webtyp.com/storage v0.2.16
 	webtyp.com/time v0.6.8
-	webtyp.com/update v0.0.16
+	webtyp.com/update v0.0.17
 	webtyp.com/view v0.6.136
 )
 
@@ -32,7 +32,7 @@ require (
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/tools v0.52.0 // indirect
 	webtyp.com/artifacts v0.1.20 // indirect
-	webtyp.com/await v0.1.2 // indirect
+	webtyp.com/await v0.1.3 // indirect
 	webtyp.com/base64 v0.0.6 // indirect
 	webtyp.com/buildassets v0.0.1 // indirect
 	webtyp.com/calendar v0.1.1 // indirect
