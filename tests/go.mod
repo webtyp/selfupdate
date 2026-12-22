@@ -11,7 +11,7 @@ require (
 	webtyp.com/crypto v0.0.34
 	webtyp.com/deploy v0.2.123
 	webtyp.com/ghaction v0.1.2
-	webtyp.com/gorelease v0.1.101
+	webtyp.com/gorelease v0.1.103
 	webtyp.com/lang v0.1.25
 	webtyp.com/model v0.2.36
 	webtyp.com/orm v0.12.79
@@ -44,7 +44,7 @@ require (
 	webtyp.com/dbus v0.1.1 // indirect
 	webtyp.com/ddl v0.0.68 // indirect
 	webtyp.com/definitioncheck v0.0.18 // indirect
-	webtyp.com/device v0.1.5 // indirect
+	webtyp.com/device v0.1.6 // indirect
 	webtyp.com/document v0.0.6 // indirect
 	webtyp.com/dom v0.13.48 // indirect
 	webtyp.com/escape v0.1.0 // indirect
@@ -57,7 +57,7 @@ require (
 	webtyp.com/font v0.0.8 // indirect
 	webtyp.com/goesm v0.1.3 // indirect
 	webtyp.com/html v0.0.42 // indirect
-	webtyp.com/image v0.1.37 // indirect
+	webtyp.com/image v0.1.38 // indirect
 	webtyp.com/input v0.2.20 // indirect
 	webtyp.com/js v0.1.14 // indirect
 	webtyp.com/json v0.5.40 // indirect
@@ -68,7 +68,7 @@ require (
 	webtyp.com/pwa v0.2.69 // indirect
 	webtyp.com/schedule v0.0.4 // indirect
 	webtyp.com/securityevent v0.0.13 // indirect
-	webtyp.com/sitec v0.2.151 // indirect
+	webtyp.com/sitec v0.2.153 // indirect
 	webtyp.com/svg v0.3.56 // indirect
 	webtyp.com/tinygo v1.0.2 // indirect
 	webtyp.com/unixid v0.3.8 // indirect
