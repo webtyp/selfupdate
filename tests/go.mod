@@ -7,20 +7,20 @@ go 1.27.4
 replace webtyp.com/selfupdate => ..
 
 require (
-	webtyp.com/crud v0.0.59
+	webtyp.com/crud v0.0.60
 	webtyp.com/crypto v0.0.34
-	webtyp.com/deploy v0.2.123
+	webtyp.com/deploy v0.2.124
 	webtyp.com/ghaction v0.1.2
 	webtyp.com/gorelease v0.1.113
-	webtyp.com/lang v0.1.25
+	webtyp.com/lang v0.1.27
 	webtyp.com/model v0.2.38
-	webtyp.com/orm v0.12.82
-	webtyp.com/router v0.5.30
+	webtyp.com/orm v0.12.83
+	webtyp.com/router v0.5.31
 	webtyp.com/selfupdate v0.0.70
 	webtyp.com/storage v0.2.17
-	webtyp.com/time v0.6.9
-	webtyp.com/update v0.0.17
-	webtyp.com/view v0.6.138
+	webtyp.com/time v0.6.10
+	webtyp.com/update v0.0.18
+	webtyp.com/view v0.6.140
 )
 
 require (
@@ -41,7 +41,7 @@ require (
 	webtyp.com/color v0.1.21 // indirect
 	webtyp.com/command v0.0.4 // indirect
 	webtyp.com/context v0.0.23 // indirect
-	webtyp.com/country v0.0.6 // indirect
+	webtyp.com/country v0.0.7 // indirect
 	webtyp.com/css v0.4.44 // indirect
 	webtyp.com/dbus v0.1.1 // indirect
 	webtyp.com/ddl v0.0.69 // indirect
@@ -62,7 +62,7 @@ require (
 	webtyp.com/html v0.0.42 // indirect
 	webtyp.com/image v0.1.38 // indirect
 	webtyp.com/input v0.2.20 // indirect
-	webtyp.com/js v0.1.14 // indirect
+	webtyp.com/js v0.1.15 // indirect
 	webtyp.com/json v0.5.40 // indirect
 	webtyp.com/keyring v0.2.16 // indirect
 	webtyp.com/minify/v2 v2.25.1 // indirect
@@ -70,10 +70,10 @@ require (
 	webtyp.com/msgtype v0.1.2 // indirect
 	webtyp.com/pwa v0.2.72 // indirect
 	webtyp.com/schedule v0.0.4 // indirect
-	webtyp.com/securityevent v0.0.14 // indirect
+	webtyp.com/securityevent v0.0.15 // indirect
 	webtyp.com/sitec v0.2.162 // indirect
 	webtyp.com/svg v0.3.56 // indirect
 	webtyp.com/tinygo v1.0.2 // indirect
-	webtyp.com/unixid v0.3.8 // indirect
+	webtyp.com/unixid v0.3.9 // indirect
 	webtyp.com/widget v0.6.61 // indirect
 )
