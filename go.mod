@@ -6,7 +6,7 @@ require (
 	golang.org/x/term v0.49.0
 	webtyp.com/crud v0.0.60
 	webtyp.com/deploy v0.2.124
-	webtyp.com/dom v0.13.47
+	webtyp.com/dom v0.13.48
 	webtyp.com/html v0.0.42
 	webtyp.com/lang v0.1.27
 	webtyp.com/model v0.2.38
@@ -27,6 +27,7 @@ require (
 	webtyp.com/base64 v0.0.6 // indirect
 	webtyp.com/buildassets v0.0.1 // indirect
 	webtyp.com/calendar v0.1.1 // indirect
+	webtyp.com/components v0.8.109 // indirect
 	webtyp.com/context v0.0.23 // indirect
 	webtyp.com/country v0.0.7 // indirect
 	webtyp.com/crypto v0.0.34 // indirect

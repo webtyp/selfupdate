@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"webtyp.com/components/actionbutton"
 	"webtyp.com/crud"
 	. "webtyp.com/dom"
 	h "webtyp.com/html"
@@ -84,12 +85,8 @@ func (v *updatesView) Activate() {
 }
 
 func (v *updatesView) Render() *Element {
-	applyBtn := h.Button().
-		Attr("type", "button").
-		Attr("name", "updates-apply").
-		Text(lang.Translate(textApplyUpdate).String()).
-		BindAttrBoolFunc("disabled", func() bool { return v.busy.Get() }).
-		OnClick(func(Event) { v.applyUpdate() })
+	check := &actionbutton.ActionButton{Text: textCheckNow, Variant: actionbutton.Secondary, OnClick: func(Event) { v.checkNow() }}
+	apply := &actionbutton.ActionButton{Text: textApplyUpdate, Variant: actionbutton.Primary, OnClick: func(Event) { v.applyUpdate() }}
 
 	return h.Div().Child(
 		h.Div().Child(
@@ -98,13 +95,8 @@ func (v *updatesView) Render() *Element {
 			h.P().Child(h.Strong().Text(lang.Translate(textPhase).String()+": "), h.Span().BindText(v.phase)),
 		),
 		h.Div().Child(
-			h.Button().
-				Attr("type", "button").
-				Attr("name", "updates-check").
-				Text(lang.Translate(textCheckNow).String()).
-				BindAttrBoolFunc("disabled", func() bool { return v.busy.Get() }).
-				OnClick(func(Event) { v.checkNow() }),
-			Show(v.canApply, func() *Element { return applyBtn }),
+			check,
+			Show(v.canApply, func() *Element { return apply.Render() }),
 		),
 	)
 }

@@ -9,6 +9,7 @@ replace webtyp.com/selfupdate => ..
 require (
 	webtyp.com/crud v0.0.60
 	webtyp.com/crypto v0.0.34
+	webtyp.com/ddl v0.0.69
 	webtyp.com/deploy v0.2.124
 	webtyp.com/ghaction v0.1.2
 	webtyp.com/gorelease v0.1.113
@@ -16,7 +17,8 @@ require (
 	webtyp.com/model v0.2.38
 	webtyp.com/orm v0.12.83
 	webtyp.com/router v0.5.31
-	webtyp.com/selfupdate v0.0.70
+	webtyp.com/selfupdate v0.0.71
+	webtyp.com/sqlite v0.3.56
 	webtyp.com/storage v0.2.17
 	webtyp.com/time v0.6.10
 	webtyp.com/update v0.0.18
@@ -26,6 +28,11 @@ require (
 require (
 	github.com/HugoSmits86/nativewebp v1.2.1 // indirect
 	github.com/disintegration/imaging v1.6.2 // indirect
+	github.com/dustin/go-humanize v1.0.1 // indirect
+	github.com/google/uuid v1.6.0 // indirect
+	github.com/mattn/go-isatty v0.0.23 // indirect
+	github.com/ncruces/go-strftime v1.0.0 // indirect
+	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/tdewolff/parse/v2 v2.25.0 // indirect
 	golang.org/x/image v0.45.0 // indirect
 	golang.org/x/mod v0.43.0 // indirect
@@ -33,6 +40,10 @@ require (
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/term v0.49.0 // indirect
 	golang.org/x/tools v0.52.0 // indirect
+	modernc.org/libc v1.74.1 // indirect
+	modernc.org/mathutil v1.7.1 // indirect
+	modernc.org/memory v1.11.0 // indirect
+	modernc.org/sqlite v1.54.0 // indirect
 	webtyp.com/artifacts v0.1.20 // indirect
 	webtyp.com/await v0.1.3 // indirect
 	webtyp.com/base64 v0.0.6 // indirect
@@ -40,11 +51,11 @@ require (
 	webtyp.com/calendar v0.1.1 // indirect
 	webtyp.com/color v0.1.21 // indirect
 	webtyp.com/command v0.0.4 // indirect
+	webtyp.com/components v0.8.109 // indirect
 	webtyp.com/context v0.0.23 // indirect
 	webtyp.com/country v0.0.7 // indirect
-	webtyp.com/css v0.4.44 // indirect
+	webtyp.com/css v0.4.45 // indirect
 	webtyp.com/dbus v0.1.1 // indirect
-	webtyp.com/ddl v0.0.69 // indirect
 	webtyp.com/definitioncheck v0.0.20 // indirect
 	webtyp.com/device v0.1.6 // indirect
 	webtyp.com/document v0.0.6 // indirect
@@ -72,6 +83,7 @@ require (
 	webtyp.com/schedule v0.0.4 // indirect
 	webtyp.com/securityevent v0.0.15 // indirect
 	webtyp.com/sitec v0.2.162 // indirect
+	webtyp.com/sqlt v0.0.36 // indirect
 	webtyp.com/svg v0.3.56 // indirect
 	webtyp.com/tinygo v1.0.2 // indirect
 	webtyp.com/unixid v0.3.9 // indirect

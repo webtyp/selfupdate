@@ -101,6 +101,8 @@ sudo docker compose -f /opt/shop/compose.yaml exec selfupdate \
 }},
 ```
 
+Its tables (who pressed «Check now» or «Apply update», and when) come from [updates/migrate](updates/migrate/migrate.go): `appkitc` adds that step to `config/backend/migrations.go` once `updates.Definition` is in `App.Modules`.
+
 ### Step 4: Generate `compose.yaml` from Go
 
 To generate or inspect the canonical `compose.yaml` ([composefile.go](composefile.go)) in Go tooling:

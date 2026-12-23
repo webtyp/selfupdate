@@ -91,6 +91,7 @@
 | [TestRestore_BusyWhileApplying](../tests/restore_test.go) | `Supervisor.Restore` returns `ErrBusy` while another operation is running. |
 | [TestHandler_Restore](../tests/restore_test.go) | `POST /restore` returns `401` without token and `200` with a valid token and backup file. |
 | [TestInitDBSQL_SameTextAfterSplit](../tests/restore_test.go) | `InitDBSQL` produces the exact same SQL after splitting into `createAppUserSQL` and `AppUserGrantsSQL`. |
+| [TestUpdates_ApplyIsSavedOnSQLAfterTheMigration](../tests/updates_migrate_test.go) | After `updates/migrate`, «Check now» and «Apply update» are saved on SQLite (the memory store hid a missing table). |
 | [TestUpdates_ReadReturnsStatus](../tests/updates_test.go) | `SoftwareUpdate.Read` returns a single row with running version, waiting version, and phase. |
 | [TestUpdates_ReadWhenUpdateServiceDown](../tests/updates_test.go) | `SoftwareUpdate.Read` returns `ErrUpdateServiceDown` when `UpdateStatus` fails. |
 | [TestUpdates_TaskAppliesWhenNobodyIsSignedIn](../tests/updates_test.go) | Periodic task applies a waiting update when `signedInBrowserCount()` is `0`. |
