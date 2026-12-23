@@ -8,8 +8,10 @@ const (
 	FileEnv       = ".env"
 	FilePublicKey = "update.pub"
 	FileState     = "state.json"
-	DirSecrets    = "secrets"
-	DirBackups    = "backups"
+	DirSecrets       = "secrets"
+	DirBackups       = "backups"
+	DirDocker        = "docker"
+	FileDockerConfig = "config.json"
 
 	ServiceDB         = "db"
 	ServiceApp        = "app"
@@ -50,11 +52,16 @@ const (
 	// Environment of the app container (the app reads secrets as <KEY>_FILE with webtyp/env).
 	EnvPort            = "PORT"
 	EnvInternetPort    = "INTERNET_PORT"
+	EnvFilesLocation   = "FILES_LOCATION"
 	EnvDatabaseURL     = "DATABASE_URL"
 	EnvDNSToken        = "CLOUDFLARE_DNS_API_TOKEN"
 	EnvSupervisorURL   = "SUPERVISOR_URL"
 	EnvSupervisorToken = "SUPERVISOR_TOKEN"
 	EnvTunnelToken     = "TUNNEL_TOKEN"
+	EnvDockerConfig    = "DOCKER_CONFIG"
+
+	// FilesMountPath is the path inside the app container where the persistent files volume is mounted.
+	FilesMountPath = "/app/files"
 
 	SecretDatabaseURL      = "database_url"       // postgres://<db>_app:…@db:5432/<db>
 	SecretDatabaseOwnerURL = "database_owner_url" // postgres://<db>_owner:…@db:5432/<db>

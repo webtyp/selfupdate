@@ -29,6 +29,10 @@ type fakeEngine struct {
 	loadSQLErr      error
 	loadSQLCalls    int
 	healthy         bool
+	dbUnhealthy     bool
+	dbHealthyAfter  int
+	dbHealthCalls   int
+	logs            map[string]string
 }
 
 func (e *fakeEngine) Backup(w io.Writer) error {
@@ -61,6 +65,25 @@ func (e *fakeEngine) Switch(ref string) error {
 func (e *fakeEngine) Healthy() bool {
 	e.calls = append(e.calls, "healthy")
 	return e.healthy
+}
+
+func (e *fakeEngine) ServiceHealthy(service string) bool {
+	e.calls = append(e.calls, "service_healthy "+service)
+	if service == selfupdate.ServiceDB {
+		e.dbHealthCalls++
+		if e.dbUnhealthy {
+			return false
+		}
+		if e.dbHealthyAfter > 0 {
+			return e.dbHealthCalls >= e.dbHealthyAfter
+		}
+	}
+	return true
+}
+
+func (e *fakeEngine) Logs(service string, _ int) string {
+	e.calls = append(e.calls, "logs "+service)
+	return e.logs[service]
 }
 
 func (e *fakeEngine) StopService(service string) error {

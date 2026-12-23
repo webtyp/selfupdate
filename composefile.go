@@ -154,13 +154,14 @@ services:
       PORT: "8443"
       INTERNET_PORT: "8444"
       APP_DOMAIN: {{.Domain}}
+      FILES_LOCATION: /app/files
       DATABASE_URL_FILE: /run/secrets/database_url
       CLOUDFLARE_DNS_API_TOKEN_FILE: /run/secrets/dns_token
       SUPERVISOR_URL: http://selfupdate:8080
       SUPERVISOR_TOKEN_FILE: /run/secrets/supervisor_token
     secrets: [database_url, dns_token, supervisor_token]
     ports: ["${LAN_ADDRESS}:443:8443"]
-    volumes: [certs:/app/certs]
+    volumes: [certs:/app/certs, files:/app/files]
     depends_on:
       db: { condition: service_healthy }
   cloudflared:
@@ -175,9 +176,12 @@ services:
     image: ${SUPERVISOR_IMAGE}
     restart: unless-stopped
     command: ["serve", "{{.Repo}}", "{{.Name}}"]
+    environment:
+      DOCKER_CONFIG: {{.Dir}}/docker
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - {{.Dir}}:{{.Dir}}
+      - {{.Dir}}/docker:{{.Dir}}/docker:ro
 secrets:
   db_owner_password: { file: ./secrets/db_owner_password }
   database_url: { file: ./secrets/database_url }
@@ -188,4 +192,5 @@ secrets:
 volumes:
   db_data: {}
   certs: {}
+  files: {}
 `

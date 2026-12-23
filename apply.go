@@ -44,6 +44,8 @@ type Engine interface {
 	Migrate(ref string) error // run the migration program of image ref with the owner user
 	Switch(ref string) error  // write APP_IMAGE=ref in .env and recreate only the app service
 	Healthy() bool            // one probe of the app's /health
+	ServiceHealthy(service string) bool
+	Logs(service string, tail int) string
 	StopService(service string) error
 	RecreateEmptyDatabase() error
 	LoadSQL(r io.Reader) error

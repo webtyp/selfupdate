@@ -51,6 +51,11 @@ func TestComposeFile_UsesLayoutNames(t *testing.T) {
 		selfupdate.DBImage,
 		selfupdate.TunnelImage,
 		selfupdate.AppDir("acme-shop"),
+		"FILES_LOCATION: /app/files",
+		"files:/app/files",
+		"files: {}",
+		"DOCKER_CONFIG: /opt/acme-shop/docker",
+		"/opt/acme-shop/docker:/opt/acme-shop/docker:ro",
 	}
 
 	for _, s := range []string{selfupdate.SecretDBOwner, selfupdate.SecretDatabaseURL, selfupdate.SecretDatabaseOwnerURL, selfupdate.SecretDNSToken, selfupdate.SecretTunnelToken, selfupdate.SecretSupervisorToken} {

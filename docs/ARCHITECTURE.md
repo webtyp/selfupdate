@@ -46,6 +46,7 @@ Everything belonging to one application lives under `/opt/<app>/` (where `<app>`
 | `.env` | `APP_IMAGE=<image>@sha256:<digest>`, `APP_DOMAIN`, `SUPERVISOR_IMAGE=ghcr.io/webtyp/selfupdate@sha256:<digest>` (from the latest signed release of `webtyp/selfupdate`: `ResolveSupervisorImage`, never a moving tag), `LAN_ADDRESS` (contains zero secrets). | Created by `install`; `APP_IMAGE` is updated atomically by the supervisor on every switch. |
 | `update.pub` | Raw DER bytes of the publisher's P-256 public key. | Decoded and written atomically by `install`. |
 | `secrets/` | One file per secret (mode `0400`), owned by the exact container UID that reads it. | Created by `install`; random passwords (`db_owner_password`, `db_app_password`, `supervisor_token`) are preserved across re-runs. |
+| `docker/config.json` | Docker registry credentials (`ghcr.io`, mode `0600`, root) derived from `secrets/github_token`; passed via `DOCKER_CONFIG` by `install` and mounted `:ro` in `selfupdate`. | Created by `install`. |
 | `state.json` | JSON record of `version`, `image`, `previous_version`, `previous_image`, and `failed` versions (mode `0600`). | Written atomically by `install` and `Applier.Apply`. |
 | `backups/` | Timestamped PostgreSQL SQL dumps (`YYYYMMDD-HHMMSS_<version>.sql`); the newest 7 dumps are kept. | Written by `Applier.Apply` before every switch and by `Supervisor.Backup` every 24 hours. |
 
@@ -57,9 +58,9 @@ The canonical `compose.yaml` (see golden output in [tests/testdata/compose.golde
 |---|---|---|---|
 | `db` | `postgres:17` (`DBImage`) | Internal network only (no host port); health check via `pg_isready` | Stores application data in the `db_data` volume; runs `secrets/initdb.sql` on first boot to create `<db>_app`. |
 | `migrate` | `${APP_IMAGE}` (profile `migrate`) | Internal network; waits for `db` healthy | One-off service (`entrypoint: ["/app/migrate"]`) invoked only by the supervisor using `database_owner_url`. |
-| `app` | `${APP_IMAGE}` | Publishes `${LAN_ADDRESS}:443:8443` (office door); exposes `8444` internally (internet door) | Runs `/app/server` with the rows-only `database_url` secret and stores TLS certificates in the `certs` volume. |
+| `app` | `${APP_IMAGE}` | Publishes `${LAN_ADDRESS}:443:8443` (office door); exposes `8444` internally (internet door) | Runs `/app/server` with the rows-only `database_url` secret, `FILES_LOCATION=/app/files` (`files` volume), and stores TLS certificates in the `certs` volume. |
 | `cloudflared` | `cloudflare/cloudflared:2026.9.3` (`TunnelImage`) | Internal network; reaches `https://app:8444` | Connects outbound to Cloudflare using `tunnel_token` with `--no-autoupdate`. |
-| `selfupdate` | `${SUPERVISOR_IMAGE}` | Internal network (`http://selfupdate:8080`); mounts `/var/run/docker.sock` and `/opt/<app>:/opt/<app>` | Runs `selfupdate serve <owner/repo> <app>`. Mounting `/opt/<app>` at the identical path inside the container ensures relative secret and volume paths in `compose.yaml` resolve identically on the host daemon. |
+| `selfupdate` | `${SUPERVISOR_IMAGE}` | Internal network (`http://selfupdate:8080`); mounts `/var/run/docker.sock`, `/opt/<app>:/opt/<app>`, and `/opt/<app>/docker:/opt/<app>/docker:ro` (`DOCKER_CONFIG`) | Runs `selfupdate serve <owner/repo> <app>`. Mounting `/opt/<app>` at the identical path inside the container ensures relative secret and volume paths in `compose.yaml` resolve identically on the host daemon. |
 
 ---
 
@@ -81,8 +82,8 @@ Developers must also declare `selfupdate.NewTarget(selfupdate.TargetConfig{RootD
 When an operator runs `selfupdate install <owner/repo>` (or calls `selfupdate.Install(cfg)`):
 1. **Input validation:** Validates `Repo` (`ErrAppRepo`), decodes `PublicKey` (`ErrPublicKey`), and checks that `GitHubToken` (`ErrNoGitHubToken`), `TunnelToken` (`ErrNoTunnelToken`), and `DNSToken` (`ErrNoDNSToken`) are non-empty.
 2. **Release verification:** Calls `Checker.Check(State{})` against GitHub. If no verified release exists, returns `ErrNoRelease`. Extracts `appName` and `domain` from the verified `compose.yaml` via `ParseComposeApp`.
-3. **Directory & secret provisioning:** Creates `/opt/<app>`, `/opt/<app>/secrets`, and `/opt/<app>/backups` (mode `0700`). Generates 32-byte random hex secrets for `db_owner_password`, `db_app_password`, and `supervisor_token` (or reuses existing files so re-running `install` never breaks an existing database volume). Writes all 9 files in `secrets/` with mode `0400` and their exact container UIDs (`0`, `999`, or `65532`), plus `update.pub`, `compose.yaml`, and `.env`.
-4. **Stack bring-up & health check:** Runs `Engine.Pull(ref)`, starts PostgreSQL (`docker compose up -d db`), runs schema migrations (`Engine.Migrate(ref)`), starts all services (`docker compose up -d`), and polls `Engine.Healthy()`. Once healthy, writes `/opt/<app>/state.json` and prints the installed version.
+3. **Directory & secret provisioning:** Creates `/opt/<app>`, `/opt/<app>/secrets`, `/opt/<app>/backups`, and `/opt/<app>/docker` (mode `0700`). Generates 32-byte random hex secrets for `db_owner_password`, `db_app_password`, and `supervisor_token` (or reuses existing files so re-running `install` never breaks an existing database volume). Writes all 9 files in `secrets/` with mode `0400` and their exact container UIDs (`0`, `999`, or `65532`), writes `docker/config.json` (mode `0600`, root) for `ghcr.io`, plus `update.pub`, `compose.yaml`, and `.env`.
+4. **Stack bring-up & health check:** Runs `Engine.Pull(ref)` with `DOCKER_CONFIG=/opt/<app>/docker`, starts PostgreSQL (`docker compose up -d db`), waits for `db` to report `healthy` (up to 60s), runs schema migrations (`Engine.Migrate(ref)`), starts all services (`docker compose up -d`), and polls `https://<LAN_ADDRESS>:443/health` (`Compose{FromHost: true}`) verifying `ServerName=APP_DOMAIN`. Prints one line per stage to `stderr` (and the last 30 lines of the failing service's logs on error). Once healthy, writes `/opt/<app>/state.json` and prints the installed version.
 
 ### 3.3 Booting the Supervisor Daemon — [diagram](diagrams/SERVE_FLOW.md)
 

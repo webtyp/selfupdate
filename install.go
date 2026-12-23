@@ -7,8 +7,10 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,30 +19,37 @@ import (
 )
 
 var (
-	// ErrPublicKey: update.pub is missing or is not a P-256 PKIX public key.
+	// ErrPublicKey: update.pub is missing or is not a P-256 public key.
 	ErrPublicKey = errors.New("selfupdate: update.pub is not a valid P-256 public key")
 	// ErrNoGitHubToken: secrets/github_token is missing or empty.
 	ErrNoGitHubToken = errors.New("selfupdate: github token is required")
 	// ErrNoSupervisorToken: secrets/supervisor_token is missing or empty.
 	ErrNoSupervisorToken = errors.New("selfupdate: supervisor token is required")
-	// ErrNoTunnelToken: tunnel token is missing or empty.
+	// ErrNoTunnelToken: tunnel token is required.
 	ErrNoTunnelToken = errors.New("selfupdate: tunnel token is required")
-	// ErrNoDNSToken: DNS token is missing or empty.
+	// ErrNoDNSToken: DNS token is required.
 	ErrNoDNSToken = errors.New("selfupdate: DNS token is required")
 	// ErrNoRelease: the repository has no release to install.
 	ErrNoRelease = errors.New("selfupdate: no release found to install")
+	// ErrDBUnhealthy: the database container did not report healthy in time.
+	ErrDBUnhealthy = errors.New("selfupdate: database did not become healthy")
 )
 
 const (
 	// DefaultLANAddress is the host bind address written to .env when InstallConfig.LANAddress is empty.
 	DefaultLANAddress = "127.0.0.1"
 
-	secretFileMode = 0o400
-	dirMode        = 0o700
-	rootUID        = 0
-	randomBytes    = 32
-	composeNamePfx = "name:"
-	composeDomPfx  = "APP_DOMAIN:"
+	secretFileMode   = 0o400
+	dockerConfigMode = 0o600
+	dirMode          = 0o700
+	rootUID          = 0
+	randomBytes      = 32
+	composeNamePfx   = "name:"
+	composeDomPfx    = "APP_DOMAIN:"
+	registryGHCR     = "ghcr.io"
+	ghcrAuthPrefix   = "x:"
+	defaultDBWait    = 60 * time.Second
+	failureLogTail   = 30
 )
 
 // DecodePublicKey accepts a P-256 PKIX public key either as raw DER bytes or base64 text,
@@ -135,10 +144,39 @@ type InstallConfig struct {
 	Engine             func(dir string) Engine
 	Up                 func(dir string, services ...string) error
 	Chown              func(path string, uid, gid int) error
+	Log                io.Writer // nil = io.Discard
 	Wait               time.Duration
 	Every              time.Duration
 	Now                func() time.Time
 	Sleep              func(time.Duration)
+}
+
+// ExistingAppDir locates an already-installed folder under root for repo (by compose.yaml
+// or by repo name) so a repeated install can reuse update.pub and secrets/. Returns "" if none.
+// Example: dir := selfupdate.ExistingAppDir(selfupdate.DirRoot, "acme/shop")
+func ExistingAppDir(root, repo string) string {
+	if root == "" {
+		root = DirRoot
+	}
+	needle := `"` + repo + `"`
+	if entries, err := os.ReadDir(root); err == nil {
+		for _, e := range entries {
+			if !e.IsDir() {
+				continue
+			}
+			cand := filepath.Join(root, e.Name())
+			if data, err := os.ReadFile(filepath.Join(cand, FileCompose)); err == nil && strings.Contains(string(data), needle) {
+				return cand
+			}
+		}
+	}
+	if _, repoName, ok := strings.Cut(repo, repoSlash); ok && repoName != "" {
+		cand := filepath.Join(root, repoName)
+		if info, err := os.Stat(cand); err == nil && info.IsDir() {
+			return cand
+		}
+	}
+	return ""
 }
 
 // Install provisions /opt/<app>, writes secret files with their container UIDs and 0400 mode,
@@ -180,6 +218,15 @@ func Install(cfg InstallConfig) (State, error) {
 	if err != nil {
 		return State{}, err
 	}
+	logOut := cfg.Log
+	if logOut == nil {
+		logOut = io.Discard
+	}
+	logf := func(format string, args ...any) {
+		fmt.Fprintf(logOut, format+lineEnd, args...)
+	}
+	logf("release verified: %s (%s)", u.Manifest.Version, appName)
+
 	supImage, err := supervisorImage(cfg)
 	if err != nil {
 		return State{}, err
@@ -192,7 +239,8 @@ func Install(cfg InstallConfig) (State, error) {
 	dir := filepath.Join(root, appName)
 	secretsDir := filepath.Join(dir, DirSecrets)
 	backupsDir := filepath.Join(dir, DirBackups)
-	for _, d := range []string{dir, secretsDir, backupsDir} {
+	dockerDir := filepath.Join(dir, DirDocker)
+	for _, d := range []string{dir, secretsDir, backupsDir, dockerDir} {
 		if err := os.MkdirAll(d, dirMode); err != nil {
 			return State{}, err
 		}
@@ -236,9 +284,17 @@ func Install(cfg InstallConfig) (State, error) {
 	}
 	for _, s := range secrets {
 		p := filepath.Join(secretsDir, s.name)
-		if err := writeSecret(p, []byte(s.data), s.uid, chown); err != nil {
+		if err := writeOwnedFile(p, []byte(s.data), secretFileMode, s.uid, chown); err != nil {
 			return State{}, err
 		}
+	}
+
+	dockerCfg, err := dockerConfigJSON(ghToken)
+	if err != nil {
+		return State{}, err
+	}
+	if err := writeOwnedFile(filepath.Join(dockerDir, FileDockerConfig), dockerCfg, dockerConfigMode, rootUID, chown); err != nil {
+		return State{}, err
 	}
 
 	if err := writeAtomic(filepath.Join(dir, FilePublicKey), pub); err != nil {
@@ -263,7 +319,7 @@ func Install(cfg InstallConfig) (State, error) {
 		return State{}, err
 	}
 
-	var eng Engine = Compose{Dir: dir}
+	var eng Engine = Compose{Dir: dir, FromHost: true}
 	if cfg.Engine != nil {
 		eng = cfg.Engine(dir)
 	}
@@ -272,18 +328,6 @@ func Install(cfg InstallConfig) (State, error) {
 		up = defaultUp
 	}
 
-	if err := eng.Pull(ref); err != nil {
-		return State{}, err
-	}
-	if err := up(dir, ServiceDB); err != nil {
-		return State{}, err
-	}
-	if err := eng.Migrate(ref); err != nil {
-		return State{}, fmt.Errorf("%w: %v", ErrMigrate, err)
-	}
-	if err := up(dir); err != nil {
-		return State{}, err
-	}
 	applier := Applier{
 		Engine: eng,
 		Dir:    dir,
@@ -292,14 +336,80 @@ func Install(cfg InstallConfig) (State, error) {
 		Now:    cfg.Now,
 		Sleep:  cfg.Sleep,
 	}
+
+	logf("pulling image %s", ref)
+	if err := eng.Pull(ref); err != nil {
+		return State{}, err
+	}
+	logf("starting database")
+	if err := up(dir, ServiceDB); err != nil {
+		return State{}, err
+	}
+	dbWait := defaultDBWait
+	if cfg.Wait > 0 && cfg.Wait < dbWait {
+		dbWait = cfg.Wait
+	}
+	dbStart := applier.now()
+	if !waitServiceHealthy(eng, ServiceDB, dbWait, applier.every(), applier.now, applier.sleep) {
+		logServiceFailure(logOut, eng, ServiceDB)
+		return State{}, ErrDBUnhealthy
+	}
+	logf("database healthy (%ds)", int(applier.now().Sub(dbStart).Seconds()))
+
+	logf("running migrations")
+	if err := eng.Migrate(ref); err != nil {
+		logServiceFailure(logOut, eng, ServiceMigrate)
+		return State{}, fmt.Errorf("%w: %v", ErrMigrate, err)
+	}
+	logf("starting services")
+	if err := up(dir); err != nil {
+		return State{}, err
+	}
+	healthStart := applier.now()
 	if !applier.waitHealthy() {
+		logServiceFailure(logOut, eng, ServiceApp)
 		return State{}, ErrUnhealthy
 	}
+	logf("app healthy (%ds)", int(applier.now().Sub(healthStart).Seconds()))
+
 	st := State{Version: u.Manifest.Version, Image: ref}
 	if err := st.Save(filepath.Join(dir, FileState)); err != nil {
 		return State{}, err
 	}
 	return st, nil
+}
+
+func waitServiceHealthy(eng Engine, service string, wait, every time.Duration, now func() time.Time, sleep func(time.Duration)) bool {
+	deadline := now().Add(wait)
+	for {
+		if eng.ServiceHealthy(service) {
+			return true
+		}
+		if !now().Before(deadline) {
+			return false
+		}
+		sleep(every)
+	}
+}
+
+func logServiceFailure(w io.Writer, eng Engine, service string) {
+	if logs := eng.Logs(service, failureLogTail); logs != "" {
+		fmt.Fprintf(w, "%s logs (last %d lines):%s%s%s", service, failureLogTail, lineEnd, logs, lineEnd)
+	}
+}
+
+func dockerConfigJSON(ghToken string) ([]byte, error) {
+	type authEntry struct {
+		Auth string `json:"auth"`
+	}
+	payload := struct {
+		Auths map[string]authEntry `json:"auths"`
+	}{
+		Auths: map[string]authEntry{
+			registryGHCR: {Auth: base64.StdEncoding.EncodeToString([]byte(ghcrAuthPrefix + ghToken))},
+		},
+	}
+	return json.Marshal(payload)
 }
 
 func existingOrRandomSecret(path string) (string, error) {
@@ -315,12 +425,12 @@ func existingOrRandomSecret(path string) (string, error) {
 	return hex.EncodeToString(buf), nil
 }
 
-func writeSecret(path string, data []byte, uid int, chown func(string, int, int) error) error {
+func writeOwnedFile(path string, data []byte, mode os.FileMode, uid int, chown func(string, int, int) error) error {
 	tmp := path + tmpSuffix
-	if err := os.WriteFile(tmp, data, secretFileMode); err != nil {
+	if err := os.WriteFile(tmp, data, mode); err != nil {
 		return err
 	}
-	if err := os.Chmod(tmp, secretFileMode); err != nil {
+	if err := os.Chmod(tmp, mode); err != nil {
 		os.Remove(tmp)
 		return err
 	}
@@ -335,6 +445,7 @@ func defaultUp(dir string, services ...string) error {
 	args := append([]string{argCompose, argUp, argDetach}, services...)
 	cmd := exec.Command(cmdDocker, args...)
 	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), EnvDockerConfig+envSeparator+filepath.Join(dir, DirDocker))
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("%s %s: %w: %s", cmdDocker, strings.Join(args, " "), err, strings.TrimSpace(string(out)))

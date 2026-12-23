@@ -59,7 +59,7 @@ sudo PUBLIC_KEY="MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE..." \
      selfupdate install acme/shop
 ```
 
-`selfupdate install` ([install.go](install.go)) verifies the latest Release, creates `/opt/shop` ([on-disk layout](docs/ARCHITECTURE.md#22-server-directory-layout-optapp)), writes `/opt/shop/secrets/*` with container UID ownership ([secret contract](docs/ARCHITECTURE.md#43-secret-file-ownership-contract)), runs migrations, starts all 5 services (`db`, `migrate`, `app`, `cloudflared`, `selfupdate`), waits for `https://app:8443/health`, and prints the installed version:
+`selfupdate install` ([install.go](install.go)) verifies the latest Release, creates `/opt/shop` ([on-disk layout](docs/ARCHITECTURE.md#22-server-directory-layout-optapp)), writes `/opt/shop/secrets/*` with container UID ownership ([secret contract](docs/ARCHITECTURE.md#43-secret-file-ownership-contract)) and `/opt/shop/docker/config.json` for authenticated `ghcr.io` pulls, waits for `db` healthy, runs migrations, starts all 5 services (`db`, `migrate`, `app`, `cloudflared`, `selfupdate`), waits for `https://<LAN_ADDRESS>:443/health`, logs each stage to `stderr` (with the last 30 log lines of the failing service on error), and prints the installed version to `stdout`. Re-running `selfupdate install` reuses existing `update.pub` and `secrets/*` files and prompts only for missing values (tokens are read without echo on a terminal):
 
 ```text
 v1.0.0

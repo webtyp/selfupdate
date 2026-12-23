@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"golang.org/x/term"
 	"webtyp.com/selfupdate"
 )
 
@@ -41,15 +43,24 @@ func main() {
 			usage()
 			os.Exit(1)
 		}
+		repo := os.Args[2]
+		appDir := selfupdate.ExistingAppDir(selfupdate.DirRoot, repo)
+		existingFile := func(parts ...string) string {
+			if appDir == "" {
+				return ""
+			}
+			return filepath.Join(append([]string{appDir}, parts...)...)
+		}
 		in := bufio.NewReader(os.Stdin)
 		cfg := selfupdate.InstallConfig{
-			Repo:            os.Args[2],
-			PublicKey:       envOrPrompt(in, "PUBLIC_KEY", "Publisher public key (update.pub, base64): "),
-			GitHubToken:     envOrPrompt(in, "GITHUB_TOKEN", "GitHub read token: "),
-			TunnelToken:     envOrPrompt(in, "TUNNEL_TOKEN", "Cloudflare Tunnel token: "),
-			DNSToken:        envOrPrompt(in, "DNS_TOKEN", "Cloudflare DNS API token: "),
+			Repo:            repo,
+			PublicKey:       envOrPrompt(in, "PUBLIC_KEY", existingFile(selfupdate.FilePublicKey), "Publisher public key (update.pub, base64): ", false, true),
+			GitHubToken:     envOrPrompt(in, "GITHUB_TOKEN", existingFile(selfupdate.DirSecrets, selfupdate.SecretGitHubToken), "GitHub read token: ", true, false),
+			TunnelToken:     envOrPrompt(in, "TUNNEL_TOKEN", existingFile(selfupdate.DirSecrets, selfupdate.SecretTunnelToken), "Cloudflare Tunnel token: ", true, false),
+			DNSToken:        envOrPrompt(in, "DNS_TOKEN", existingFile(selfupdate.DirSecrets, selfupdate.SecretDNSToken), "Cloudflare DNS API token: ", true, false),
 			LANAddress:      os.Getenv(selfupdate.EnvLANAddress),
 			SupervisorImage: os.Getenv(selfupdate.EnvSupervisorImage),
+			Log:             os.Stderr,
 		}
 		st, err := selfupdate.Install(cfg)
 		if err != nil {
@@ -72,11 +83,24 @@ func main() {
 	}
 }
 
-func envOrPrompt(in *bufio.Reader, key, prompt string) string {
+func envOrPrompt(in *bufio.Reader, key, existingPath, prompt string, secret, binaryBase64 bool) string {
 	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
 		return v
 	}
+	if existingPath != "" {
+		if b, err := os.ReadFile(existingPath); err == nil && len(bytes.TrimSpace(b)) > 0 {
+			if binaryBase64 {
+				return base64.StdEncoding.EncodeToString(b)
+			}
+			return strings.TrimSpace(string(b))
+		}
+	}
 	fmt.Fprint(os.Stderr, prompt)
+	if secret && term.IsTerminal(int(os.Stdin.Fd())) {
+		b, _ := term.ReadPassword(int(os.Stdin.Fd()))
+		fmt.Fprintln(os.Stderr)
+		return strings.TrimSpace(string(b))
+	}
 	line, _ := in.ReadString('\n')
 	return strings.TrimSpace(line)
 }

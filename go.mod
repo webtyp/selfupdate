@@ -3,6 +3,7 @@ module webtyp.com/selfupdate
 go 1.27.4
 
 require (
+	golang.org/x/term v0.49.0
 	webtyp.com/crud v0.0.59
 	webtyp.com/deploy v0.2.120
 	webtyp.com/dom v0.13.47
@@ -21,6 +22,7 @@ require (
 )
 
 require (
+	golang.org/x/sys v0.51.0 // indirect
 	webtyp.com/await v0.1.3 // indirect
 	webtyp.com/base64 v0.0.6 // indirect
 	webtyp.com/buildassets v0.0.1 // indirect

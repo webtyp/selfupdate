@@ -28,9 +28,12 @@
 | [TestCheck_VersionMismatch](../tests/check_test.go) | Tag-to-manifest version mismatch returns `ErrVersionMismatch`. |
 | [TestCheck_WrongKey](../tests/check_test.go) | Signature from wrong key is rejected before trusting manifest. |
 | [TestCompose_Backup](../tests/compose_test.go) | `Compose.Backup` invokes `docker compose exec -T db sh -c ...`. |
-| [TestCompose_Migrate](../tests/compose_test.go) | `Compose.Migrate` runs one-off `migrate` service with `APP_IMAGE`. |
-| [TestCompose_Pull](../tests/compose_test.go) | `Compose.Pull` invokes `docker pull`. |
+| [TestCompose_HealthURL](../tests/compose_test.go) | `Compose.HealthURL` returns `https://app:8443/health` inside compose and `https://<LAN_ADDRESS>:443/health` on the host. |
+| [TestCompose_Logs](../tests/compose_test.go) | `Compose.Logs` runs `docker compose logs --tail <n> <service>` and returns trimmed output. |
+| [TestCompose_Migrate](../tests/compose_test.go) | `Compose.Migrate` runs one-off `migrate` service with `APP_IMAGE` and `DOCKER_CONFIG`. |
+| [TestCompose_Pull](../tests/compose_test.go) | `Compose.Pull` invokes `docker pull` with `DOCKER_CONFIG`. |
 | [TestCompose_RunFails](../tests/compose_test.go) | Non-zero command exit surfaces error with stderr. |
+| [TestCompose_ServiceHealthy](../tests/compose_test.go) | `Compose.ServiceHealthy` parses `docker compose ps --format json` (NDJSON and array) for `healthy`. |
 | [TestCompose_Switch](../tests/compose_test.go) | `Compose.Switch` updates `APP_IMAGE` in `.env` and recreates `app`. |
 | [TestCompose_SwitchAddsMissingKey](../tests/compose_test.go) | `Compose.Switch` appends `APP_IMAGE` when missing from `.env`. |
 | [TestComposeFile_AcceptsRepoSymbols](../tests/composefile_test.go) | `ComposeFile` accepts valid app, domain, and repo values. |
@@ -56,9 +59,12 @@
 | [TestHandler_WrongMethod](../tests/handler_test.go) | Wrong HTTP method returns `405 Method Not Allowed`. |
 | [TestHandler_WrongToken](../tests/handler_test.go) | Invalid bearer token returns `401`. |
 | [TestDecodePublicKey_RawAndBase64](../tests/install_test.go) | Public key decoder accepts raw PEM/DER and base64. |
-| [TestInstall_ProvisionsAndStarts](../tests/install_test.go) | `Install` provisions secrets, compose, `.env`, migrates, and starts stack. |
-| [TestInstall_Unhealthy](../tests/install_test.go) | `Install` returns `ErrUnhealthy` when app never becomes healthy. |
+| [TestExistingAppDir](../tests/install_test.go) | `ExistingAppDir` finds an already-installed app folder from its `compose.yaml`. |
+| [TestInstall_DBUnhealthyLogsDB](../tests/install_test.go) | `Install` aborts with `ErrDBUnhealthy` and logs `db` output without running `Migrate` when `db` never becomes healthy. |
+| [TestInstall_ProvisionsAndStarts](../tests/install_test.go) | `Install` provisions secrets, `docker/config.json`, compose, `.env`, migrates, and starts stack. |
+| [TestInstall_Unhealthy](../tests/install_test.go) | `Install` returns `ErrUnhealthy` and logs `app` output when app never becomes healthy. |
 | [TestInstall_ValidationErrors](../tests/install_test.go) | `Install` validates repo, key, and required tokens. |
+| [TestInstall_WaitsForDBHealthyBeforeMigrate](../tests/install_test.go) | `Install` polls `db` health before `Migrate` and logs each stage with elapsed seconds. |
 | [TestOpenSupervisor_AndBackupLoop](../tests/serve_test.go) | `OpenSupervisor` loads secrets/state and runs periodic backup loop. |
 | [TestOpenSupervisor_MissingFiles](../tests/serve_test.go) | `OpenSupervisor` fails clearly when required secret files are missing. |
 | [TestState_Corrupt](../tests/state_test.go) | Corrupt `state.json` returns parse error. |

@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"bytes"
 	"encoding/base64"
 	"errors"
 	"os"
@@ -185,6 +186,27 @@ func TestInstall_ProvisionsAndStarts(t *testing.T) {
 
 	owner1, _ := os.ReadFile(filepath.Join(secretsDir, selfupdate.SecretDBOwner))
 	sup1, _ := os.ReadFile(filepath.Join(secretsDir, selfupdate.SecretSupervisorToken))
+
+	dockerCfgPath := filepath.Join(appDir, "docker", "config.json")
+	dockerCfgInfo, err := os.Stat(dockerCfgPath)
+	if err != nil {
+		t.Fatalf("missing docker/config.json: %v", err)
+	}
+	if dockerCfgInfo.Mode().Perm() != 0o600 {
+		t.Errorf("docker/config.json mode = %o, want 0600", dockerCfgInfo.Mode().Perm())
+	}
+	if uidByFile["config.json"] != 0 {
+		t.Errorf("docker/config.json uid = %d, want 0", uidByFile["config.json"])
+	}
+	dockerCfgBytes, err := os.ReadFile(dockerCfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantAuth := base64.StdEncoding.EncodeToString([]byte("x:gh-secret"))
+	if !strings.Contains(string(dockerCfgBytes), `"ghcr.io"`) || !strings.Contains(string(dockerCfgBytes), wantAuth) {
+		t.Errorf("unexpected docker/config.json: %s", string(dockerCfgBytes))
+	}
+
 	if _, err := selfupdate.Install(cfg); err != nil {
 		t.Fatalf("second Install failed: %v", err)
 	}
@@ -200,7 +222,11 @@ func TestInstall_Unhealthy(t *testing.T) {
 	rel := buildInstallRelease(t, pub, priv)
 	root := t.TempDir()
 	clk := &clock{}
-	eng := &fakeEngine{healthy: false}
+	eng := &fakeEngine{
+		healthy: false,
+		logs:    map[string]string{selfupdate.ServiceApp: "fatal: bind error"},
+	}
+	var logBuf bytes.Buffer
 
 	cfg := selfupdate.InstallConfig{
 		Repo:               "acme/shop",
@@ -215,6 +241,7 @@ func TestInstall_Unhealthy(t *testing.T) {
 		Engine:             func(string) selfupdate.Engine { return eng },
 		Up:                 func(string, ...string) error { return nil },
 		Chown:              func(string, int, int) error { return nil },
+		Log:                &logBuf,
 		Wait:               6 * time.Second,
 		Every:              3 * time.Second,
 		Now:                clk.Now,
@@ -224,7 +251,127 @@ func TestInstall_Unhealthy(t *testing.T) {
 	if !errors.Is(err, selfupdate.ErrUnhealthy) {
 		t.Fatalf("got %v, want ErrUnhealthy", err)
 	}
+	if !strings.Contains(logBuf.String(), "fatal: bind error") {
+		t.Errorf("expected app logs in output, got:\n%s", logBuf.String())
+	}
 	if _, err := os.Stat(filepath.Join(root, "acme-shop", selfupdate.FileState)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("expected no state.json on unhealthy install, got %v", err)
+	}
+}
+
+func TestInstall_WaitsForDBHealthyBeforeMigrate(t *testing.T) {
+	pub, priv, _ := asym.GenerateKeyPair()
+	rel := buildInstallRelease(t, pub, priv)
+	root := t.TempDir()
+	clk := &clock{}
+	eng := &fakeEngine{healthy: true, dbHealthyAfter: 3}
+	var logBuf bytes.Buffer
+
+	cfg := selfupdate.InstallConfig{
+		Repo:               "acme/shop",
+		Root:               root,
+		PublicKey:          base64.StdEncoding.EncodeToString(pub),
+		GitHubToken:        "gh",
+		TunnelToken:        "tun",
+		DNSToken:           "dns",
+		Releases:           rel,
+		SupervisorReleases: supervisorRelease(supervisorRef, "signed"),
+		VerifyRelease:      signedBy,
+		Engine:             func(string) selfupdate.Engine { return eng },
+		Up:                 func(string, ...string) error { return nil },
+		Chown:              func(string, int, int) error { return nil },
+		Log:                &logBuf,
+		Wait:               10 * time.Second,
+		Every:              time.Second,
+		Now:                clk.Now,
+		Sleep:              clk.Sleep,
+	}
+	if _, err := selfupdate.Install(cfg); err != nil {
+		t.Fatalf("Install failed: %v", err)
+	}
+	if eng.dbHealthCalls != 3 {
+		t.Errorf("dbHealthCalls = %d, want 3", eng.dbHealthCalls)
+	}
+	// Verify all 3 service_healthy db checks happened before migrate
+	migrateIdx := -1
+	lastDBCheckIdx := -1
+	for i, c := range eng.calls {
+		if c == "service_healthy db" {
+			lastDBCheckIdx = i
+		}
+		if strings.HasPrefix(c, "migrate ") {
+			migrateIdx = i
+		}
+	}
+	if migrateIdx < 0 || lastDBCheckIdx < 0 || lastDBCheckIdx > migrateIdx {
+		t.Fatalf("expected db health checks before migrate, calls = %v", eng.calls)
+	}
+	out := logBuf.String()
+	for _, stage := range []string{"release verified:", "pulling image", "starting database", "database healthy (2s)", "running migrations", "starting services", "app healthy (0s)"} {
+		if !strings.Contains(out, stage) {
+			t.Errorf("log missing %q:\n%s", stage, out)
+		}
+	}
+}
+
+func TestInstall_DBUnhealthyLogsDB(t *testing.T) {
+	pub, priv, _ := asym.GenerateKeyPair()
+	rel := buildInstallRelease(t, pub, priv)
+	root := t.TempDir()
+	clk := &clock{}
+	eng := &fakeEngine{
+		healthy:     true,
+		dbUnhealthy: true,
+		logs:        map[string]string{selfupdate.ServiceDB: "postgres: initdb failed"},
+	}
+	var logBuf bytes.Buffer
+
+	cfg := selfupdate.InstallConfig{
+		Repo:               "acme/shop",
+		Root:               root,
+		PublicKey:          base64.StdEncoding.EncodeToString(pub),
+		GitHubToken:        "gh",
+		TunnelToken:        "tun",
+		DNSToken:           "dns",
+		Releases:           rel,
+		SupervisorReleases: supervisorRelease(supervisorRef, "signed"),
+		VerifyRelease:      signedBy,
+		Engine:             func(string) selfupdate.Engine { return eng },
+		Up:                 func(string, ...string) error { return nil },
+		Chown:              func(string, int, int) error { return nil },
+		Log:                &logBuf,
+		Wait:               6 * time.Second,
+		Every:              3 * time.Second,
+		Now:                clk.Now,
+		Sleep:              clk.Sleep,
+	}
+	_, err := selfupdate.Install(cfg)
+	if !errors.Is(err, selfupdate.ErrDBUnhealthy) {
+		t.Fatalf("got %v, want ErrDBUnhealthy", err)
+	}
+	for _, c := range eng.calls {
+		if strings.HasPrefix(c, "migrate ") {
+			t.Fatalf("migrate must not run when db is unhealthy: %v", eng.calls)
+		}
+	}
+	if !strings.Contains(logBuf.String(), "postgres: initdb failed") {
+		t.Errorf("expected db logs in output, got:\n%s", logBuf.String())
+	}
+}
+
+func TestExistingAppDir(t *testing.T) {
+	root := t.TempDir()
+	if got := selfupdate.ExistingAppDir(root, "acme/shop"); got != "" {
+		t.Fatalf("empty root: got %q, want empty", got)
+	}
+	appDir := filepath.Join(root, "acme-shop")
+	os.MkdirAll(appDir, 0o700)
+	compose, err := selfupdate.ComposeFile(selfupdate.App{Name: "acme-shop", Domain: "app.example.com", Repo: "acme/shop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(appDir, selfupdate.FileCompose), compose, 0o600)
+	if got := selfupdate.ExistingAppDir(root, "acme/shop"); got != appDir {
+		t.Fatalf("got %q, want %q", got, appDir)
 	}
 }

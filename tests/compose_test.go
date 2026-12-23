@@ -48,8 +48,10 @@ func TestCompose_Backup(t *testing.T) {
 func TestCompose_Pull(t *testing.T) {
 	dir := t.TempDir()
 	var runCmd string
+	var runEnv []string
 	run := func(cmd selfupdate.Command) error {
 		runCmd = cmd.Name + " " + strings.Join(cmd.Args, " ")
+		runEnv = cmd.Env
 		return nil
 	}
 	c := selfupdate.Compose{Dir: dir, Run: run}
@@ -62,6 +64,19 @@ func TestCompose_Pull(t *testing.T) {
 	if runCmd != expectedCmd {
 		t.Errorf("expected cmd %q, got %q", expectedCmd, runCmd)
 	}
+	wantDockerCfg := "DOCKER_CONFIG=" + filepath.Join(dir, "docker")
+	if !sliceContains(runEnv, wantDockerCfg) {
+		t.Errorf("expected env to contain %q, got %q", wantDockerCfg, runEnv)
+	}
+}
+
+func sliceContains(ss []string, want string) bool {
+	for _, s := range ss {
+		if s == want {
+			return true
+		}
+	}
+	return false
 }
 
 func TestCompose_Switch(t *testing.T) {
@@ -148,8 +163,9 @@ func TestCompose_Migrate(t *testing.T) {
 	if runDir != dir {
 		t.Errorf("expected dir %q, got %q", dir, runDir)
 	}
-	if len(runEnv) != 1 || runEnv[0] != "APP_IMAGE=new" {
-		t.Errorf("expected env %q, got %q", []string{"APP_IMAGE=new"}, runEnv)
+	wantDockerCfg := "DOCKER_CONFIG=" + filepath.Join(dir, selfupdate.DirDocker)
+	if !sliceContains(runEnv, wantDockerCfg) || !sliceContains(runEnv, "APP_IMAGE=new") {
+		t.Errorf("expected env to contain %q and APP_IMAGE=new, got %q", wantDockerCfg, runEnv)
 	}
 
 	envContent, _ := os.ReadFile(envPath)
@@ -164,5 +180,90 @@ func TestCompose_RunFails(t *testing.T) {
 	err := c.Pull("ref")
 	if err == nil || err.Error() != "run failed" {
 		t.Errorf("expected 'run failed' error, got %v", err)
+	}
+}
+
+func TestCompose_HealthURL(t *testing.T) {
+	dir := t.TempDir()
+	envPath := filepath.Join(dir, selfupdate.FileEnv)
+
+	got, err := (selfupdate.Compose{Dir: dir}).HealthURL()
+	if err != nil || got != "https://app:8443/health" {
+		t.Fatalf("inside compose HealthURL() = %q, %v", got, err)
+	}
+
+	os.WriteFile(envPath, []byte("APP_DOMAIN=app.example.com\nLAN_ADDRESS=192.168.1.50\n"), 0o600)
+	got, err = (selfupdate.Compose{Dir: dir, FromHost: true}).HealthURL()
+	if err != nil || got != "https://192.168.1.50:443/health" {
+		t.Fatalf("host LAN HealthURL() = %q, %v", got, err)
+	}
+
+	os.WriteFile(envPath, []byte("APP_DOMAIN=app.example.com\nLAN_ADDRESS=0.0.0.0\n"), 0o600)
+	got, err = (selfupdate.Compose{Dir: dir, FromHost: true}).HealthURL()
+	if err != nil || got != "https://127.0.0.1:443/health" {
+		t.Fatalf("host 0.0.0.0 HealthURL() = %q, %v", got, err)
+	}
+
+	os.WriteFile(envPath, []byte("APP_DOMAIN=app.example.com\n"), 0o600)
+	got, err = (selfupdate.Compose{Dir: dir, FromHost: true}).HealthURL()
+	if err != nil || got != "https://127.0.0.1:443/health" {
+		t.Fatalf("host default HealthURL() = %q, %v", got, err)
+	}
+}
+
+func TestCompose_ServiceHealthy(t *testing.T) {
+	dir := t.TempDir()
+	cases := []struct {
+		name string
+		out  string
+		want bool
+	}{
+		{"ndjson healthy", "{\"Service\":\"db\",\"Health\":\"healthy\"}\n", true},
+		{"ndjson starting", "{\"Service\":\"db\",\"Health\":\"starting\"}\n", false},
+		{"array healthy", `[{"Service":"db","Health":"healthy"}]`, true},
+		{"empty", "", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var gotCmd string
+			c := selfupdate.Compose{
+				Dir: dir,
+				Run: func(cmd selfupdate.Command) error {
+					gotCmd = cmd.Name + " " + strings.Join(cmd.Args, " ")
+					if cmd.Stdout != nil {
+						cmd.Stdout.Write([]byte(tc.out))
+					}
+					return nil
+				},
+			}
+			if got := c.ServiceHealthy(selfupdate.ServiceDB); got != tc.want {
+				t.Errorf("ServiceHealthy() = %v, want %v", got, tc.want)
+			}
+			if gotCmd != "docker compose ps --format json db" {
+				t.Errorf("cmd = %q", gotCmd)
+			}
+		})
+	}
+}
+
+func TestCompose_Logs(t *testing.T) {
+	dir := t.TempDir()
+	var gotCmd string
+	c := selfupdate.Compose{
+		Dir: dir,
+		Run: func(cmd selfupdate.Command) error {
+			gotCmd = cmd.Name + " " + strings.Join(cmd.Args, " ")
+			if cmd.Stdout != nil {
+				cmd.Stdout.Write([]byte("line1\nline2\n"))
+			}
+			return nil
+		},
+	}
+	got := c.Logs(selfupdate.ServiceApp, 30)
+	if gotCmd != "docker compose logs --tail 30 app" {
+		t.Errorf("cmd = %q", gotCmd)
+	}
+	if got != "line1\nline2" {
+		t.Errorf("Logs() = %q", got)
 	}
 }
