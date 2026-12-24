@@ -151,10 +151,13 @@ type InstallConfig struct {
 	// SudoersDir is where that line goes ("" = DirSudoers); CheckSudoers validates it (nil = `visudo -cf`).
 	SudoersDir   string
 	CheckSudoers func(path string) error
-	Wait         time.Duration
-	Every        time.Duration
-	Now          func() time.Time
-	Sleep        func(time.Duration)
+	// CheckBinary refuses the rule when BinPath or its folder is writable by someone other than root (S1); nil =
+	// RootOnlyWritable.
+	CheckBinary func(path string) error
+	Wait        time.Duration
+	Every       time.Duration
+	Now         func() time.Time
+	Sleep       func(time.Duration)
 }
 
 // ExistingAppDir locates an already-installed folder under root for repo (by compose.yaml
@@ -390,7 +393,11 @@ func Install(cfg InstallConfig) (State, error) {
 		if check == nil {
 			check = visudoCheck
 		}
-		path, err := writeInstallRule(sudoersDir, appName, cfg.SudoUser, cfg.Repo, check)
+		checkBinary := cfg.CheckBinary
+		if checkBinary == nil {
+			checkBinary = RootOnlyWritable
+		}
+		path, err := writeInstallRule(sudoersDir, appName, cfg.SudoUser, cfg.Repo, check, checkBinary)
 		if err != nil {
 			return st, err
 		}

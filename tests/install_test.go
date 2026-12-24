@@ -408,6 +408,12 @@ func TestInstall_LeavesTheTypedSudoRule(t *testing.T) {
 			checked = string(b)
 			return nil
 		},
+		CheckBinary: func(path string) error {
+			if path != selfupdate.BinPath {
+				t.Errorf("checked %q, want the binary the rule names", path)
+			}
+			return nil
+		},
 	}
 	if _, err := selfupdate.Install(cfg); err != nil {
 		t.Fatal(err)
@@ -422,6 +428,17 @@ func TestInstall_LeavesTheTypedSudoRule(t *testing.T) {
 	if string(got) != want || checked != want || info.Mode().Perm() != 0o440 {
 		t.Fatalf("rule = %q (checked %q, mode %v), want %q 0440", got, checked, info.Mode().Perm(), want)
 	}
+
+	// S1: a binary someone else can replace never gets a NOPASSWD line.
+	cfg.SudoersDir = t.TempDir()
+	cfg.CheckBinary = func(string) error { return selfupdate.ErrBinaryWritable }
+	if _, err := selfupdate.Install(cfg); !errors.Is(err, selfupdate.ErrBinaryWritable) {
+		t.Fatalf("writable binary: err = %v, want ErrBinaryWritable", err)
+	}
+	if entries, _ := os.ReadDir(cfg.SudoersDir); len(entries) != 0 {
+		t.Fatalf("writable binary: sudoers.d = %v, want empty", entries)
+	}
+	cfg.CheckBinary = func(string) error { return nil }
 
 	// root itself, or a name that is not a plain user, never gets a line.
 	for _, user := range []string{"root", "evil ALL=(ALL) ALL"} {

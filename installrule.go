@@ -37,17 +37,31 @@ var (
 // "/usr/local/bin/selfupdate install acme/shop".
 func InstallCommand(repo string) string { return BinPath + " " + CommandInstall + " " + repo }
 
-// InstallRule is the one sudoers line that lets user repeat InstallCommand(repo) without a password.
+// RootCommands are the exact command lines this version of selfupdate needs to run as root for repo (D40). The list
+// lives here, in signed code: a new one reaches every server with the next self-update, when install rewrites the rule.
+func RootCommands(repo string) []string {
+	return []string{InstallCommand(repo)}
+}
+
+// InstallRule is the sudoers file install leaves: one line per RootCommands entry, each letting user run exactly that
+// command line without a password.
 // Example: selfupdate.InstallRule("deploy", "acme/shop") == "deploy ALL=(root) NOPASSWD: /usr/local/bin/selfupdate install acme/shop\n"
 func InstallRule(user, repo string) string {
-	return user + " ALL=(" + rootUser + ") NOPASSWD: " + InstallCommand(repo) + "\n"
+	rule := ""
+	for _, c := range RootCommands(repo) {
+		rule += user + " ALL=(" + rootUser + ") NOPASSWD: " + c + "\n"
+	}
+	return rule
 }
 
 // writeInstallRule writes InstallRule into dir/selfupdate-<app> (0440) after check accepts it as a whole file; it is
 // written beside its final place under a name sudo skips (it contains a dot) and renamed only once valid.
-func writeInstallRule(dir, appName, user, repo string, check func(path string) error) (string, error) {
+func writeInstallRule(dir, appName, user, repo string, check, checkBinary func(path string) error) (string, error) {
 	if !validUser(user) {
 		return "", ErrSudoUser
+	}
+	if err := checkBinary(BinPath); err != nil {
+		return "", err
 	}
 	if !validRepo(repo) {
 		return "", ErrAppRepo

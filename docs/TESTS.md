@@ -61,7 +61,11 @@
 | [TestDecodePublicKey_RawAndBase64](../tests/install_test.go) | Public key decoder accepts raw PEM/DER and base64. |
 | [TestExistingAppDir](../tests/install_test.go) | `ExistingAppDir` finds an already-installed app folder from its `compose.yaml`. |
 | [TestInstall_DBUnhealthyLogsDB](../tests/install_test.go) | `Install` aborts with `ErrDBUnhealthy` and logs `db` output without running `Migrate` when `db` never becomes healthy. |
-| [TestInstall_LeavesTheTypedSudoRule](../tests/install_test.go) | Under `sudo`, `Install` leaves one validated 0440 sudoers line for `SUDO_USER` allowing exactly `selfupdate install <owner/repo>`; never for root or a name that is not a plain user (D39). |
+| [TestInstall_LeavesTheTypedSudoRule](../tests/install_test.go) | Under `sudo`, `Install` leaves one validated 0440 sudoers line for `SUDO_USER` allowing exactly `selfupdate install <owner/repo>`; never for root, a name that is not a plain user, or a binary others can write (D39, S1). |
+| [TestUpdateSelf_NewerSignedReleaseReplacesAndRelaunches](../tests/selfupgrade_test.go) | A newer signed `selfupdate` release replaces the running binary and relaunches it (D40). |
+| [TestUpdateSelf_NeverGoesBack](../tests/selfupgrade_test.go) | The same or an older release, or a `dev` build, never replaces the binary (S3). |
+| [TestUpdateSelf_RefusesWritableUnsignedAndRollsBack](../tests/selfupgrade_test.go) | A binary others can write or an unsigned release leave it untouched; a new binary that does not start is rolled back. |
+| [TestRootOnlyWritable_RefusesAUserFile](../tests/selfupgrade_test.go) | A binary owned by a normal user is refused (S1). |
 | [TestInstall_ProvisionsAndStarts](../tests/install_test.go) | `Install` provisions secrets, `docker/config.json`, compose, `.env`, migrates, and starts stack. |
 | [TestInstall_Unhealthy](../tests/install_test.go) | `Install` returns `ErrUnhealthy` and logs `app` output when app never becomes healthy. |
 | [TestInstall_ValidationErrors](../tests/install_test.go) | `Install` validates repo, key, and required tokens. |

@@ -16,6 +16,9 @@ import (
 	"webtyp.com/selfupdate"
 )
 
+// Version is set by the release build (-X main.Version=<tag>); "dev" never updates itself.
+var Version = "dev"
+
 func main() {
 	if len(os.Args) < 2 {
 		usage()
@@ -41,6 +44,11 @@ func main() {
 	case "install":
 		if len(os.Args) != 3 {
 			usage()
+			os.Exit(1)
+		}
+		// D40: first become the latest signed selfupdate (relaunches with the same arguments when it changes).
+		if err := selfupdate.UpdateSelf(selfupdate.SelfUpdateConfig{Version: Version, Log: os.Stderr}); err != nil {
+			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
 		repo := os.Args[2]
