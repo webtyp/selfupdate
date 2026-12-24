@@ -21,7 +21,7 @@ require (
 	webtyp.com/sqlite v0.3.56
 	webtyp.com/storage v0.2.17
 	webtyp.com/time v0.6.10
-	webtyp.com/update v0.0.18
+	webtyp.com/update v0.0.19
 	webtyp.com/view v0.6.140
 )
 
