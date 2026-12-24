@@ -61,6 +61,7 @@
 | [TestDecodePublicKey_RawAndBase64](../tests/install_test.go) | Public key decoder accepts raw PEM/DER and base64. |
 | [TestExistingAppDir](../tests/install_test.go) | `ExistingAppDir` finds an already-installed app folder from its `compose.yaml`. |
 | [TestInstall_DBUnhealthyLogsDB](../tests/install_test.go) | `Install` aborts with `ErrDBUnhealthy` and logs `db` output without running `Migrate` when `db` never becomes healthy. |
+| [TestInstall_LeavesTheTypedSudoRule](../tests/install_test.go) | Under `sudo`, `Install` leaves one validated 0440 sudoers line for `SUDO_USER` allowing exactly `selfupdate install <owner/repo>`; never for root or a name that is not a plain user (D39). |
 | [TestInstall_ProvisionsAndStarts](../tests/install_test.go) | `Install` provisions secrets, `docker/config.json`, compose, `.env`, migrates, and starts stack. |
 | [TestInstall_Unhealthy](../tests/install_test.go) | `Install` returns `ErrUnhealthy` and logs `app` output when app never becomes healthy. |
 | [TestInstall_ValidationErrors](../tests/install_test.go) | `Install` validates repo, key, and required tokens. |
@@ -81,6 +82,9 @@
 | [TestSupervisor_CheckFindsVersion](../tests/supervisor_test.go) | `Supervisor.Check` enters `PhaseAvailable` when update exists. |
 | [TestSupervisor_CheckNothingNewer](../tests/supervisor_test.go) | `Supervisor.Check` returns to `PhaseIdle` when up to date. |
 | [TestSupervisor_StartsIdle](../tests/supervisor_test.go) | `NewSupervisor` starts in `PhaseIdle`. |
+| [TestTarget_AsksForTheServerSSHAndSavesIt](../tests/server_ssh_test.go) | Without `SERVER_SSH`, `Check` asks for it (input, not secret, refuses an ssh option), saves it, and `Provision` runs exactly `ssh <host> sudo -n /usr/local/bin/selfupdate install <owner/repo>`. |
+| [TestTarget_ProvisionStreamsAndNamesTheFirstTimeCommand](../tests/server_ssh_test.go) | Every server line reaches the log; when sudo asks for a password, `ErrNoInstallRule` names the one command to run once. |
+| [TestTarget_ProvisionLeavesAHealthyServerAlone](../tests/server_ssh_test.go) | A server that answers `/health` is not touched. |
 | [TestTarget_Check_HealthyAndUnhealthy](../tests/target_test.go) | `Target.Check` validates running stack health. |
 | [TestTarget_Check_Secrets](../tests/target_test.go) | `Target.Check` verifies required secret files exist. |
 | [TestTarget_Validation](../tests/target_test.go) | `NewTarget` validates `RootDir` and target configuration. |

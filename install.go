@@ -145,10 +145,16 @@ type InstallConfig struct {
 	Up                 func(dir string, services ...string) error
 	Chown              func(path string, uid, gid int) error
 	Log                io.Writer // nil = io.Discard
-	Wait               time.Duration
-	Every              time.Duration
-	Now                func() time.Time
-	Sleep              func(time.Duration)
+	// SudoUser is who ran `sudo selfupdate install` (SUDO_USER): that user gets the one sudoers line (D39) that lets
+	// DEPLOY repeat this install over SSH without a password. "" or root = no line.
+	SudoUser string
+	// SudoersDir is where that line goes ("" = DirSudoers); CheckSudoers validates it (nil = `visudo -cf`).
+	SudoersDir   string
+	CheckSudoers func(path string) error
+	Wait         time.Duration
+	Every        time.Duration
+	Now          func() time.Time
+	Sleep        func(time.Duration)
 }
 
 // ExistingAppDir locates an already-installed folder under root for repo (by compose.yaml
@@ -375,6 +381,20 @@ func Install(cfg InstallConfig) (State, error) {
 	st := State{Version: u.Manifest.Version, Image: ref}
 	if err := st.Save(filepath.Join(dir, FileState)); err != nil {
 		return State{}, err
+	}
+	if cfg.SudoUser != "" && cfg.SudoUser != rootUser {
+		sudoersDir, check := cfg.SudoersDir, cfg.CheckSudoers
+		if sudoersDir == "" {
+			sudoersDir = DirSudoers
+		}
+		if check == nil {
+			check = visudoCheck
+		}
+		path, err := writeInstallRule(sudoersDir, appName, cfg.SudoUser, cfg.Repo, check)
+		if err != nil {
+			return st, err
+		}
+		logf("sudo rule %s: %s may run `%s` without a password, nothing else", path, cfg.SudoUser, InstallCommand(cfg.Repo))
 	}
 	return st, nil
 }

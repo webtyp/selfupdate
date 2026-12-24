@@ -375,3 +375,61 @@ func TestExistingAppDir(t *testing.T) {
 		t.Fatalf("got %q, want %q", got, appDir)
 	}
 }
+
+// D39: the install leaves one sudoers line for whoever ran sudo, allowing exactly this install and nothing else,
+// validated before it is put in place.
+func TestInstall_LeavesTheTypedSudoRule(t *testing.T) {
+	pub, priv, err := asym.GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sudoers := t.TempDir()
+	var checked string
+	cfg := selfupdate.InstallConfig{
+		Repo:               "acme/shop",
+		Root:               t.TempDir(),
+		PublicKey:          base64.StdEncoding.EncodeToString(pub),
+		GitHubToken:        "gh-secret",
+		TunnelToken:        "tun-secret",
+		DNSToken:           "dns-secret",
+		Releases:           buildInstallRelease(t, pub, priv),
+		SupervisorReleases: supervisorRelease(supervisorRef, "signed"),
+		VerifyRelease:      signedBy,
+		Engine:             func(string) selfupdate.Engine { return &fakeEngine{healthy: true} },
+		Up:                 func(string, ...string) error { return nil },
+		Chown:              func(string, int, int) error { return nil },
+		Wait:               10 * time.Second,
+		Every:              time.Second,
+		Sleep:              func(time.Duration) {},
+		SudoUser:           "deploy",
+		SudoersDir:         sudoers,
+		CheckSudoers: func(path string) error {
+			b, _ := os.ReadFile(path)
+			checked = string(b)
+			return nil
+		},
+	}
+	if _, err := selfupdate.Install(cfg); err != nil {
+		t.Fatal(err)
+	}
+	want := "deploy ALL=(root) NOPASSWD: /usr/local/bin/selfupdate install acme/shop\n"
+	entries, _ := os.ReadDir(sudoers)
+	if len(entries) != 1 || strings.Contains(entries[0].Name(), ".") {
+		t.Fatalf("sudoers.d = %v, want one file without a dot (sudo skips those)", entries)
+	}
+	info, _ := entries[0].Info()
+	got, _ := os.ReadFile(filepath.Join(sudoers, entries[0].Name()))
+	if string(got) != want || checked != want || info.Mode().Perm() != 0o440 {
+		t.Fatalf("rule = %q (checked %q, mode %v), want %q 0440", got, checked, info.Mode().Perm(), want)
+	}
+
+	// root itself, or a name that is not a plain user, never gets a line.
+	for _, user := range []string{"root", "evil ALL=(ALL) ALL"} {
+		cfg.SudoUser, cfg.SudoersDir = user, t.TempDir()
+		_, err := selfupdate.Install(cfg)
+		entries, _ := os.ReadDir(cfg.SudoersDir)
+		if len(entries) != 0 || (user != "root" && !errors.Is(err, selfupdate.ErrSudoUser)) {
+			t.Fatalf("SudoUser %q: err = %v, files = %v", user, err, entries)
+		}
+	}
+}

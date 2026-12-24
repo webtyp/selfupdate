@@ -78,8 +78,8 @@ func TestTarget_Check_HealthyAndUnhealthy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(missing) != 1 || missing[0].Fix != deploy.FixManual {
-		t.Fatalf("expected 1 manual missing item, got %+v", missing)
+	if len(missing) != 1 || missing[0].Fix != deploy.FixAutomatic {
+		t.Fatalf("expected the install as 1 automatic missing item (D39), got %+v", missing)
 	}
 
 	// 2. Healthy probe

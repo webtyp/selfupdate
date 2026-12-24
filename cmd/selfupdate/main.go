@@ -61,6 +61,7 @@ func main() {
 			LANAddress:      os.Getenv(selfupdate.EnvLANAddress),
 			SupervisorImage: os.Getenv(selfupdate.EnvSupervisorImage),
 			Log:             os.Stderr,
+			SudoUser:        os.Getenv("SUDO_USER"),
 		}
 		st, err := selfupdate.Install(cfg)
 		if err != nil {

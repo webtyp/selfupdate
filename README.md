@@ -65,6 +65,9 @@ sudo PUBLIC_KEY="MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE..." \
 v1.0.0
 ```
 
+**After the first install, nobody types `sudo` again (D39).** Run under `sudo`, `install` leaves one line in `/etc/sudoers.d/selfupdate-<app>` ([installrule.go](installrule.go), checked with `visudo -cf`): the user who ran it may repeat **exactly** `/usr/local/bin/selfupdate install <owner/repo>` without a password, and nothing else (no other repo, subcommand or program). From then on DEPLOY (button and MCP, [target.go](target.go)) installs or updates the server itself when it does not answer: it reads the SSH destination from `SERVER_SSH` in the project's `.env` (configuration, not a secret; DEPLOY asks for it once), runs `ssh <SERVER_SSH> sudo -n /usr/local/bin/selfupdate install <owner/repo>` with your own SSH key and shows every line. Without the rule, it answers with the single command to run once: `ssh -t <SERVER_SSH> sudo /usr/local/bin/selfupdate install <owner/repo>`.
+
+
 ### Step 3: Check and apply updates over the Supervisor HTTP API
 
 Inside the Compose network, `selfupdate serve <owner/repo> <app>` ([serve.go](serve.go), [supervisor.go](supervisor.go)) listens on `http://selfupdate:8080` authenticated by `/opt/<app>/secrets/supervisor_token` ([phases diagram](docs/diagrams/PHASES.md)):
