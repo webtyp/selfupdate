@@ -21,11 +21,12 @@ func TestOpenSupervisor_MissingFiles(t *testing.T) {
 	if _, _, err := selfupdate.OpenSupervisor(dir, "bad", nil, nil); !errors.Is(err, selfupdate.ErrAppRepo) {
 		t.Fatalf("got %v, want ErrAppRepo", err)
 	}
+	// D41: update.pub is optional (keyless releases need none), but one that is there must be a valid key.
+	os.WriteFile(filepath.Join(dir, selfupdate.FilePublicKey), []byte("not a key"), 0o600)
 	if _, _, err := selfupdate.OpenSupervisor(dir, "acme/shop", nil, nil); !errors.Is(err, selfupdate.ErrPublicKey) {
 		t.Fatalf("got %v, want ErrPublicKey", err)
 	}
-	pub, _, _ := asym.GenerateKeyPair()
-	os.WriteFile(filepath.Join(dir, selfupdate.FilePublicKey), pub, 0o600)
+	os.Remove(filepath.Join(dir, selfupdate.FilePublicKey))
 	if _, _, err := selfupdate.OpenSupervisor(dir, "acme/shop", nil, nil); !errors.Is(err, selfupdate.ErrNoGitHubToken) {
 		t.Fatalf("got %v, want ErrNoGitHubToken", err)
 	}

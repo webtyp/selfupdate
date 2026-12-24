@@ -18,7 +18,7 @@ require (
 	webtyp.com/schedule v0.0.4
 	webtyp.com/svg v0.3.56
 	webtyp.com/time v0.6.10
-	webtyp.com/update v0.0.19
+	webtyp.com/update v0.0.20
 	webtyp.com/view v0.6.140
 	webtyp.com/widget v0.6.61
 )

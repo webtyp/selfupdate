@@ -133,14 +133,14 @@ type InstallConfig struct {
 	Root            string // "" = DirRoot ("/opt")
 	SupervisorImage string // "" = the latest signed supervisor release (ResolveSupervisorImage); else SupervisorImageName pinned by digest
 	LANAddress      string // "" = DefaultLANAddress
-	PublicKey       string // base64 or raw P-256 public key
+	PublicKey       string // D41 migration: an earlier install's update.pub (base64 or raw P-256); "" = keyless releases only
 	GitHubToken     string
 	TunnelToken     string
 	DNSToken        string
 
 	Releases           Releases
 	SupervisorReleases Releases      // nil = GitHub{Repo: SupervisorRepo}
-	VerifyRelease      VerifyRelease // nil = keyless.Verify
+	VerifyRelease      VerifyRelease // the keyless check of the app's and the supervisor's releases; nil = keyless.Verify
 	Engine             func(dir string) Engine
 	Up                 func(dir string, services ...string) error
 	Chown              func(path string, uid, gid int) error
@@ -195,9 +195,12 @@ func Install(cfg InstallConfig) (State, error) {
 	if !validRepo(cfg.Repo) {
 		return State{}, ErrAppRepo
 	}
-	pub, err := DecodePublicKey([]byte(cfg.PublicKey))
-	if err != nil {
-		return State{}, err
+	var pub []byte // D41 migration: only an earlier install's update.pub; keyless releases need none
+	if strings.TrimSpace(cfg.PublicKey) != "" {
+		var err error
+		if pub, err = DecodePublicKey([]byte(cfg.PublicKey)); err != nil {
+			return State{}, err
+		}
 	}
 	ghToken := strings.TrimSpace(cfg.GitHubToken)
 	if ghToken == "" {
@@ -216,7 +219,7 @@ func Install(cfg InstallConfig) (State, error) {
 	if rel == nil {
 		rel = GitHub{Repo: cfg.Repo, Token: ghToken}
 	}
-	u, ok, err := (Checker{Releases: rel, PublicKey: pub}).Check(State{})
+	u, ok, err := (Checker{Releases: rel, Repo: cfg.Repo, Verify: cfg.VerifyRelease, PublicKey: pub}).Check(State{})
 	if err != nil {
 		return State{}, err
 	}
@@ -306,7 +309,11 @@ func Install(cfg InstallConfig) (State, error) {
 		return State{}, err
 	}
 
-	if err := writeAtomic(filepath.Join(dir, FilePublicKey), pub); err != nil {
+	if pub == nil {
+		if err := os.Remove(filepath.Join(dir, FilePublicKey)); err != nil && !os.IsNotExist(err) {
+			return State{}, err
+		}
+	} else if err := writeAtomic(filepath.Join(dir, FilePublicKey), pub); err != nil {
 		return State{}, err
 	}
 	if err := writeAtomic(filepath.Join(dir, FileCompose), u.Compose); err != nil {

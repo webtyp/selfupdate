@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -62,7 +63,7 @@ func main() {
 		in := bufio.NewReader(os.Stdin)
 		cfg := selfupdate.InstallConfig{
 			Repo:            repo,
-			PublicKey:       envOrPrompt(in, "PUBLIC_KEY", existingFile(selfupdate.FilePublicKey), "Publisher public key (update.pub, base64): ", false, true),
+			PublicKey:       existingPublicKey(existingFile(selfupdate.FilePublicKey)),
 			GitHubToken:     envOrPrompt(in, "GITHUB_TOKEN", existingFile(selfupdate.DirSecrets, selfupdate.SecretGitHubToken), "GitHub read token: ", true, false),
 			TunnelToken:     envOrPrompt(in, "TUNNEL_TOKEN", existingFile(selfupdate.DirSecrets, selfupdate.SecretTunnelToken), "Cloudflare Tunnel token: ", true, false),
 			DNSToken:        envOrPrompt(in, "DNS_TOKEN", existingFile(selfupdate.DirSecrets, selfupdate.SecretDNSToken), "Cloudflare DNS API token: ", true, false),
@@ -77,6 +78,32 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Println(st.Version)
+	case "host":
+		if err := selfupdate.UpdateSelf(selfupdate.SelfUpdateConfig{Version: Version, Log: os.Stderr}); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		cfg := selfupdate.HostConfig{
+			Hostname:         os.Getenv("HOST_NAME"),
+			TailscaleAuthKey: os.Getenv("TAILSCALE_AUTH_KEY"),
+			TunnelToken:      os.Getenv("TUNNEL_TOKEN"),
+			AllowLANHTTPS:    os.Getenv("ALLOW_LAN_HTTPS") == "1",
+			SkipAptUpgrade:   os.Getenv("SKIP_APT_UPGRADE") == "1",
+			Log:              os.Stderr,
+		}
+		if err := selfupdate.ProvisionHost(cfg); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	case "proxy":
+		if len(os.Args) != 4 {
+			usage()
+			os.Exit(1)
+		}
+		if err := runProxy(os.Args[2], os.Args[3]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 	case "restore":
 		if len(os.Args) != 4 {
 			usage()
@@ -90,6 +117,19 @@ func main() {
 		usage()
 		os.Exit(1)
 	}
+}
+
+// existingPublicKey is the update.pub an earlier install left (D41 migration: it still accepts laptop-signed releases
+// for one version); "" when there is none. Never asked for: new releases are signed keyless by the app's workflow.
+func existingPublicKey(path string) string {
+	if path == "" {
+		return ""
+	}
+	b, err := os.ReadFile(path)
+	if err != nil || len(bytes.TrimSpace(b)) == 0 {
+		return ""
+	}
+	return base64.StdEncoding.EncodeToString(b)
 }
 
 func envOrPrompt(in *bufio.Reader, key, existingPath, prompt string, secret, binaryBase64 bool) string {
@@ -148,6 +188,16 @@ func runRestore(app, file string) error {
 	return nil
 }
 
+func runProxy(listenAddr, routesPath string) error {
+	ln, err := net.Listen("tcp", listenAddr)
+	if err != nil {
+		return err
+	}
+	defer ln.Close()
+	p := &selfupdate.SNIProxy{RoutesPath: routesPath}
+	return p.Serve(ln)
+}
+
 func usage() {
-	fmt.Fprintln(os.Stderr, "Usage:\n  selfupdate install <owner/repo>\n  selfupdate serve <owner/repo> <app>\n  selfupdate restore <app> <file>")
+	fmt.Fprintln(os.Stderr, "Usage:\n  selfupdate host\n  selfupdate install <owner/repo>\n  selfupdate serve <owner/repo> <app>\n  selfupdate proxy <listen-addr> <routes.json>\n  selfupdate restore <app> <file>")
 }

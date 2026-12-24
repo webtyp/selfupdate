@@ -22,6 +22,9 @@
 | [TestCheck_ComposeMissing](../tests/check_test.go) | Missing `compose.yaml` asset fails `Check`. |
 | [TestCheck_Failed](../tests/check_test.go) | Previously failed version in `State.Failed` is skipped. |
 | [TestCheck_FirstInstall](../tests/check_test.go) | Empty `State` accepts the latest signed release. |
+| [TestCheck_KeylessRefuses](../tests/keyless_check_test.go) | D41: a forged bundle, another repo's signature, a manifest or compose not in the signed checksums, no repo, or no signature and no `update.pub` is refused. |
+| [TestCheck_KeylessReleaseOfTheAppWorkflow](../tests/keyless_check_test.go) | D41: a release signed keyless by the app repository's release workflow for its tag is accepted without `update.pub`. |
+| [TestInstall_KeylessReleaseLeavesNoPublicKey](../tests/keyless_check_test.go) | D41: a keyless install leaves no `update.pub` and removes an old one. |
 | [TestCheck_LatestFails](../tests/check_test.go) | Release lookup failure returns error. |
 | [TestCheck_NoSignature](../tests/check_test.go) | Missing signature asset is rejected. |
 | [TestCheck_NotNewer](../tests/check_test.go) | Same or older version returns `ok=false, err=nil`. |
@@ -108,3 +111,8 @@
 | [TestUpdates_ApplyNothingPending](../tests/updates_test.go) | `SoftwareUpdateApply.Create` returns `ErrNothingPending` when phase is `idle`. |
 | [TestUpdates_SupervisorClient](../tests/updates_test.go) | `SupervisorClient` sends `Authorization: Bearer` token and maps 401/transport errors to `ErrUpdateServiceDown`. |
 | [TestUpdates_ScreensValidate](../tests/updates_test.go) | Every screen returned by `updates/ui.Screens` passes `Validate()`. |
+| [TestHostRuleAndNFTables](../tests/host_test.go) | `HostRule` and `RenderNFTables` enforce D5 typed sudoers and firewall rules with/without Tailscale and LAN HTTPS. |
+| [TestHostComposeFile](../tests/host_test.go) | `HostComposeFile` defines the shared `cloudflared` stack on the external `webtyp-edge` network (D6). |
+| [TestHostBootstrapScriptInSync](../tests/host_test.go) | `scripts/install.sh` stays in sync with `InstallScriptSh()` and parses cleanly with `bash -n` (D2). |
+| [TestSNIProxyRoutesTwoTLSAppsWithoutTerminatingTLS](../tests/host_sni_test.go) | `SNIProxy` routes two TLS domains to distinct backends by peeking ClientHello SNI without terminating TLS (D9). |
+| [TestHostProvisioningInDebian13VM](../tests/host_vm_test.go) | Live Debian 13 KVM integration test (`WEBTYP_VM_TEST=1`): runs `selfupdate host` twice (root, then `deploy` via `sudo -n`) and verifies all D1/D5/D6/D9 invariants. |

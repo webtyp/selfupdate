@@ -17,23 +17,34 @@ require (
 	webtyp.com/model v0.2.38
 	webtyp.com/orm v0.12.83
 	webtyp.com/router v0.5.31
-	webtyp.com/selfupdate v0.0.73
+	webtyp.com/selfupdate v0.0.74
 	webtyp.com/sqlite v0.3.56
 	webtyp.com/storage v0.2.17
 	webtyp.com/time v0.6.10
-	webtyp.com/update v0.0.19
+	webtyp.com/update v0.0.20
 	webtyp.com/view v0.6.140
+	webtyp.com/vm v0.0.2
 )
 
 require (
 	github.com/HugoSmits86/nativewebp v1.2.1 // indirect
+	github.com/anchore/go-lzo v0.1.0 // indirect
 	github.com/disintegration/imaging v1.6.2 // indirect
+	github.com/diskfs/go-diskfs v1.9.6 // indirect
+	github.com/djherbis/times v1.6.0 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
+	github.com/elliotwutingfeng/asciiset v0.0.0-20260129054604-cfde2086bc57 // indirect
 	github.com/google/uuid v1.6.0 // indirect
+	github.com/klauspost/compress v1.20.3 // indirect
 	github.com/mattn/go-isatty v0.0.23 // indirect
 	github.com/ncruces/go-strftime v1.0.0 // indirect
+	github.com/pierrec/lz4/v4 v4.1.26 // indirect
+	github.com/pkg/xattr v0.4.12 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
+	github.com/sirupsen/logrus v1.9.4 // indirect
 	github.com/tdewolff/parse/v2 v2.25.0 // indirect
+	github.com/ulikunitz/xz v0.5.15 // indirect
+	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/image v0.45.0 // indirect
 	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect

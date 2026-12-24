@@ -5,11 +5,17 @@ import (
 	"fmt"
 
 	"webtyp.com/update"
+	"webtyp.com/update/keyless"
 )
 
 var (
 	// ErrNoAsset: the Release lacks manifest.txt or manifest.sig.
 	ErrNoAsset = errors.New("selfupdate: release has no asset")
+	// ErrUnsigned: the Release has no keyless signature (checksums.txt.sigstore.json) and there is no update.pub to
+	// accept a laptop-signed one (D41 migration) either.
+	ErrUnsigned = errors.New("selfupdate: the release is not signed by the repository's release workflow")
+	// ErrCheckerRepo: a Checker without Repo cannot tell whose release workflow must have signed.
+	ErrCheckerRepo = errors.New("selfupdate: the checker needs the app repository (owner/repo)")
 	// ErrVersionMismatch: the manifest was signed for another version than the Release tag.
 	ErrVersionMismatch = errors.New("selfupdate: manifest version differs from the release tag")
 )
@@ -21,11 +27,16 @@ type Update struct {
 	Compose  []byte
 }
 
-// Checker finds a newer version whose manifest the publisher signed.
-// Example: m, ok, err := selfupdate.Checker{Releases: gh, PublicKey: pub}.Check(state)
+// Checker finds a newer version that the app repository's release workflow signed keyless (D41): the bundle signs
+// checksums.txt for update.ReleaseOf(Repo) at the release tag, and checksums.txt lists manifest.txt and compose.yaml.
+// Example: m, ok, err := selfupdate.Checker{Releases: gh, Repo: "acme/shop"}.Check(state)
 type Checker struct {
-	Releases  Releases
-	PublicKey []byte // the publisher's key, from update.pub
+	Releases Releases
+	Repo     string        // "owner/repo" whose release workflow signs the app's releases
+	Verify   VerifyRelease // nil = keyless.Verify
+	// PublicKey (update.pub) accepts a release signed on the developer's laptop (manifest.sig) while a server moves to
+	// keyless releases (D41 migration, one version); nil = keyless only.
+	PublicKey []byte
 }
 
 // Check returns the latest version when it is newer than the running one, was
@@ -40,15 +51,7 @@ func (c Checker) Check(s State) (u Update, ok bool, err error) {
 	if !newer || s.HasFailed(r.Tag) {
 		return Update{}, false, nil
 	}
-	text, err := c.asset(r, update.ManifestAsset)
-	if err != nil {
-		return Update{}, false, err
-	}
-	sig, err := c.asset(r, update.SignatureAsset)
-	if err != nil {
-		return Update{}, false, err
-	}
-	m, err := update.VerifyManifest(text, sig, c.PublicKey)
+	m, err := c.manifest(r)
 	if err != nil {
 		return Update{}, false, err
 	}
@@ -63,6 +66,57 @@ func (c Checker) Check(s State) (u Update, ok bool, err error) {
 		return Update{}, false, err
 	}
 	return Update{Manifest: m, Compose: compose}, true, nil
+}
+
+// manifest returns r's manifest only after its signature verifies: keyless when r carries the bundle, otherwise
+// update.pub (migration). The manifest's compose digest then covers compose.yaml.
+func (c Checker) manifest(r Release) (update.Manifest, error) {
+	if !c.has(r, update.ChecksumsBundleAsset) {
+		if c.PublicKey == nil {
+			return update.Manifest{}, fmt.Errorf("%w: %s", ErrUnsigned, r.Tag)
+		}
+		text, err := c.asset(r, update.ManifestAsset)
+		if err != nil {
+			return update.Manifest{}, err
+		}
+		sig, err := c.asset(r, update.SignatureAsset)
+		if err != nil {
+			return update.Manifest{}, err
+		}
+		return update.VerifyManifest(text, sig, c.PublicKey)
+	}
+	if !validRepo(c.Repo) {
+		return update.Manifest{}, ErrCheckerRepo
+	}
+	verify := c.Verify
+	if verify == nil {
+		verify = keyless.Verify
+	}
+	sums, err := c.asset(r, update.ChecksumsAsset)
+	if err != nil {
+		return update.Manifest{}, err
+	}
+	bundle, err := c.asset(r, update.ChecksumsBundleAsset)
+	if err != nil {
+		return update.Manifest{}, err
+	}
+	if err := verify(sums, bundle, update.ReleaseOf(c.Repo), r.Tag); err != nil {
+		return update.Manifest{}, err
+	}
+	text, err := c.asset(r, update.ManifestAsset)
+	if err != nil {
+		return update.Manifest{}, err
+	}
+	return update.ManifestOfChecksums(text, sums)
+}
+
+func (c Checker) has(r Release, name string) bool {
+	for _, a := range r.Assets {
+		if a.Name == name {
+			return true
+		}
+	}
+	return false
 }
 
 func (c Checker) asset(r Release, name string) ([]byte, error) {
