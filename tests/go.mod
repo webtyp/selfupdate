@@ -12,7 +12,7 @@ require (
 	webtyp.com/ddl v0.0.69
 	webtyp.com/deploy v0.2.124
 	webtyp.com/ghaction v0.1.2
-	webtyp.com/gorelease v0.1.116
+	webtyp.com/gorelease v0.1.117
 	webtyp.com/lang v0.1.27
 	webtyp.com/model v0.2.38
 	webtyp.com/orm v0.12.83
