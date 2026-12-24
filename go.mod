@@ -5,21 +5,21 @@ go 1.27.4
 require (
 	golang.org/x/term v0.49.0
 	webtyp.com/components v0.8.109
-	webtyp.com/crud v0.0.63
+	webtyp.com/crud v0.0.65
 	webtyp.com/ddl v0.0.69
-	webtyp.com/deploy v0.2.127
+	webtyp.com/deploy v0.2.128
 	webtyp.com/dom v0.13.48
 	webtyp.com/html v0.0.42
-	webtyp.com/lang v0.1.29
-	webtyp.com/model v0.2.38
+	webtyp.com/lang v0.1.30
+	webtyp.com/model v0.2.39
 	webtyp.com/msgtype v0.1.2
-	webtyp.com/orm v0.12.86
+	webtyp.com/orm v0.12.87
 	webtyp.com/router v0.5.31
 	webtyp.com/schedule v0.0.4
 	webtyp.com/svg v0.3.56
 	webtyp.com/time v0.6.10
 	webtyp.com/update v0.0.20
-	webtyp.com/view v0.6.143
+	webtyp.com/view v0.6.145
 	webtyp.com/widget v0.6.61
 )
 
@@ -30,7 +30,7 @@ require (
 	webtyp.com/buildassets v0.0.1 // indirect
 	webtyp.com/calendar v0.1.1 // indirect
 	webtyp.com/context v0.0.23 // indirect
-	webtyp.com/country v0.0.9 // indirect
+	webtyp.com/country v0.0.10 // indirect
 	webtyp.com/crypto v0.0.34 // indirect
 	webtyp.com/definitioncheck v0.0.20 // indirect
 	webtyp.com/document v0.0.6 // indirect
