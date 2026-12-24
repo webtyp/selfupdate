@@ -10,7 +10,7 @@ require (
 	webtyp.com/crud v0.0.63
 	webtyp.com/crypto v0.0.34
 	webtyp.com/ddl v0.0.69
-	webtyp.com/deploy v0.2.126
+	webtyp.com/deploy v0.2.127
 	webtyp.com/ghaction v0.1.2
 	webtyp.com/gorelease v0.1.128
 	webtyp.com/lang v0.1.29
