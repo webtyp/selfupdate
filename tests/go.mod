@@ -69,12 +69,12 @@ require (
 	webtyp.com/base64 v0.0.6 // indirect
 	webtyp.com/buildassets v0.0.1 // indirect
 	webtyp.com/calendar v0.1.1 // indirect
-	webtyp.com/color v0.1.24 // indirect
+	webtyp.com/color v0.1.25 // indirect
 	webtyp.com/command v0.0.4 // indirect
-	webtyp.com/components v0.8.109 // indirect
+	webtyp.com/components v0.8.111 // indirect
 	webtyp.com/context v0.0.25 // indirect
 	webtyp.com/country v0.0.10 // indirect
-	webtyp.com/css v0.4.48 // indirect
+	webtyp.com/css v0.4.50 // indirect
 	webtyp.com/dbus v0.1.1 // indirect
 	webtyp.com/definitioncheck v0.0.20 // indirect
 	webtyp.com/device v0.1.7 // indirect

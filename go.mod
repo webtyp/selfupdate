@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	golang.org/x/term v0.49.0
-	webtyp.com/components v0.8.109
+	webtyp.com/components v0.8.111
 	webtyp.com/crud v0.0.65
 	webtyp.com/ddl v0.0.69
 	webtyp.com/deploy v0.2.128
