@@ -12,7 +12,7 @@ require (
 	webtyp.com/ddl v0.0.69
 	webtyp.com/deploy v0.2.128
 	webtyp.com/ghaction v0.1.2
-	webtyp.com/gorelease v0.1.128
+	webtyp.com/gorelease v0.1.133
 	webtyp.com/lang v0.1.30
 	webtyp.com/model v0.2.39
 	webtyp.com/orm v0.12.87
@@ -63,20 +63,20 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.11.0 // indirect
 	modernc.org/sqlite v1.54.0 // indirect
-	webtyp.com/appkitc v0.0.179 // indirect
+	webtyp.com/appkitc v0.0.183 // indirect
 	webtyp.com/artifacts v0.1.20 // indirect
 	webtyp.com/await v0.1.3 // indirect
 	webtyp.com/base64 v0.0.6 // indirect
 	webtyp.com/buildassets v0.0.1 // indirect
 	webtyp.com/calendar v0.1.1 // indirect
-	webtyp.com/color v0.1.25 // indirect
+	webtyp.com/color v0.1.26 // indirect
 	webtyp.com/command v0.0.4 // indirect
 	webtyp.com/components v0.8.111 // indirect
 	webtyp.com/context v0.0.25 // indirect
 	webtyp.com/country v0.0.10 // indirect
-	webtyp.com/css v0.4.50 // indirect
+	webtyp.com/css v0.4.51 // indirect
 	webtyp.com/dbus v0.1.1 // indirect
-	webtyp.com/definitioncheck v0.0.20 // indirect
+	webtyp.com/definitioncheck v0.0.21 // indirect
 	webtyp.com/device v0.1.7 // indirect
 	webtyp.com/document v0.0.7 // indirect
 	webtyp.com/dom v0.13.48 // indirect
@@ -102,11 +102,11 @@ require (
 	webtyp.com/minify/v2 v2.25.1 // indirect
 	webtyp.com/modfind v0.0.12 // indirect
 	webtyp.com/msgtype v0.1.2 // indirect
-	webtyp.com/pwa v0.2.75 // indirect
+	webtyp.com/pwa v0.2.77 // indirect
 	webtyp.com/schedule v0.0.4 // indirect
 	webtyp.com/securityevent v0.0.15 // indirect
-	webtyp.com/server v0.2.179 // indirect
-	webtyp.com/sitec v0.2.165 // indirect
+	webtyp.com/server v0.2.181 // indirect
+	webtyp.com/sitec v0.2.169 // indirect
 	webtyp.com/sqlt v0.0.36 // indirect
 	webtyp.com/svg v0.3.56 // indirect
 	webtyp.com/tinygo v1.0.2 // indirect
