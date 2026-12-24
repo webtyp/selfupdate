@@ -34,6 +34,10 @@ func NewSupervisorClient(url, token string) *SupervisorClient {
 	}
 }
 
+// Supervised reports whether the app runs under a selfupdate supervisor: the install gives the app container its
+// SUPERVISOR_TOKEN, a development server has none.
+func (c *SupervisorClient) Supervised() bool { return c.Token != "" }
+
 func (c *SupervisorClient) httpClient() *http.Client {
 	if c.Client != nil {
 		return c.Client

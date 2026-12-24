@@ -111,6 +111,7 @@
 | [TestUpdates_ApplyNothingPending](../tests/updates_test.go) | `SoftwareUpdateApply.Create` returns `ErrNothingPending` when phase is `idle`. |
 | [TestUpdates_SupervisorClient](../tests/updates_test.go) | `SupervisorClient` sends `Authorization: Bearer` token and maps 401/transport errors to `ErrUpdateServiceDown`. |
 | [TestUpdates_ScreensValidate](../tests/updates_test.go) | Every screen returned by `updates/ui.Screens` passes `Validate()`. |
+| [TestUpdates_NoPeriodicCheckWithoutASupervisor](../tests/updates_test.go) | Without SUPERVISOR_TOKEN (development) no periodic update check is scheduled; under the supervisor it is (C12). |
 | [TestHostRuleAndNFTables](../tests/host_test.go) | `HostRule` and `RenderNFTables` enforce D5 typed sudoers and firewall rules with/without Tailscale and LAN HTTPS. |
 | [TestHostComposeFile](../tests/host_test.go) | `HostComposeFile` defines the shared `cloudflared` stack on the external `webtyp-edge` network (D6). |
 | [TestHostBootstrapScriptInSync](../tests/host_test.go) | `scripts/install.sh` stays in sync with `InstallScriptSh()` and parses cleanly with `bash -n` (D2). |

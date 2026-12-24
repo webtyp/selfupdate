@@ -205,3 +205,16 @@ func TestUpdates_ScreensValidate(t *testing.T) {
 		}
 	}
 }
+
+// C12: a development server has no supervisor (no SUPERVISOR_TOKEN): no periodic check that would log «the update
+// service does not answer» every 5 minutes. Under the supervisor the check runs.
+func TestUpdates_NoPeriodicCheckWithoutASupervisor(t *testing.T) {
+	dev := newUpdatesModule(t, updatesbackend.NewSupervisorClient(updatesbackend.SupervisorURL, ""), func() int { return 0 })
+	if tasks := dev.Tasks(); len(tasks) != 0 {
+		t.Fatalf("development: want no task, got %d", len(tasks))
+	}
+	prod := newUpdatesModule(t, updatesbackend.NewSupervisorClient(updatesbackend.SupervisorURL, "token"), func() int { return 0 })
+	if tasks := prod.Tasks(); len(tasks) != 1 {
+		t.Fatalf("under the supervisor: want the check, got %d", len(tasks))
+	}
+}
