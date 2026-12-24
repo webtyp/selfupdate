@@ -32,13 +32,13 @@ func main() {
 			os.Exit(1)
 		}
 		repo, app := os.Args[2], os.Args[3]
-		sup, token, err := selfupdate.OpenSupervisor(selfupdate.AppDir(app), repo, nil, nil)
+		sup, tokens, err := selfupdate.OpenSupervisor(selfupdate.AppDir(app), repo, nil, nil)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
 		go selfupdate.RunBackupLoop(context.Background(), sup, selfupdate.BackupInterval)
-		if err := http.ListenAndServe(":"+selfupdate.SupervisorPort, sup.Handler(token)); err != nil {
+		if err := http.ListenAndServe(":"+selfupdate.SupervisorPort, sup.Handler(tokens)); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
@@ -155,9 +155,9 @@ func envOrPrompt(in *bufio.Reader, key, existingPath, prompt string, secret, bin
 }
 
 func runRestore(app, file string) error {
-	tokBytes, err := os.ReadFile(filepath.Join(selfupdate.AppDir(app), selfupdate.DirSecrets, selfupdate.SecretSupervisorToken))
+	tokBytes, err := os.ReadFile(filepath.Join(selfupdate.AppDir(app), selfupdate.DirSecrets, selfupdate.SecretRestoreToken))
 	if err != nil {
-		return err
+		return fmt.Errorf("%w (run selfupdate install once to create it)", err)
 	}
 	payload, err := json.Marshal(struct {
 		File string `json:"file"`

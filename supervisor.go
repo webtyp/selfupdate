@@ -210,11 +210,25 @@ func (s *Supervisor) busy() bool {
 	return s.phase == PhaseChecking || s.phase == PhaseApplying || s.phase == PhaseBackingUp || s.phase == PhaseRestoring
 }
 
+// Tokens are the two keys of the supervisor. App opens GET /status, POST /check
+// and POST /apply; the app container holds it. Restore opens POST /restore and
+// nothing else; only root reads it (secrets/restore_token, never mounted into
+// the app), so a flaw in the app cannot put an old backup back (S4).
+type Tokens struct {
+	App     string
+	Restore string
+}
+
 // Handler serves GET /status, POST /check and POST /apply to whoever presents
-// the token. An empty token denies every request.
-// Example: http.ListenAndServe(":"+selfupdate.SupervisorPort, s.Handler(token))
-func (s *Supervisor) Handler(token string) http.Handler {
+// t.App, and POST /restore to whoever presents t.Restore. An empty token
+// denies every request it would open.
+// Example: http.ListenAndServe(":"+selfupdate.SupervisorPort, s.Handler(tokens))
+func (s *Supervisor) Handler(t Tokens) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		token := t.App
+		if r.URL.Path == PathRestore {
+			token = t.Restore
+		}
 		if !authorized(r, token) {
 			w.WriteHeader(http.StatusUnauthorized)
 			return

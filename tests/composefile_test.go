@@ -66,6 +66,9 @@ func TestComposeFile_UsesLayoutNames(t *testing.T) {
 		if !strings.Contains(out, x) {
 			t.Errorf("expected output to contain %q", x)
 		}
+	}	// S4: the restore token is root's alone, never handed to a container.
+	if strings.Contains(out, selfupdate.SecretRestoreToken) {
+		t.Errorf("the compose must never mount %s", selfupdate.SecretRestoreToken)
 	}
 }
 

@@ -176,13 +176,22 @@ func TestHandler_Restore(t *testing.T) {
 
 	eng := &fakeEngine{healthy: true}
 	sup := selfupdate.NewSupervisor(selfupdate.Checker{}, selfupdate.Applier{Engine: eng, Dir: dir, Sleep: func(time.Duration) {}}, statePath)
-	h := sup.Handler("tok")
+	h := sup.Handler(selfupdate.Tokens{App: "app", Restore: "tok"})
 
 	reqNoTok := httptest.NewRequest(http.MethodPost, selfupdate.PathRestore, bytes.NewBufferString(`{"file":"seed.sql"}`))
 	recNoTok := httptest.NewRecorder()
 	h.ServeHTTP(recNoTok, reqNoTok)
 	if recNoTok.Code != http.StatusUnauthorized {
 		t.Fatalf("without token: status = %d, want 401", recNoTok.Code)
+	}
+
+	// S4: the app container holds the app token; it must never restore.
+	reqApp := httptest.NewRequest(http.MethodPost, selfupdate.PathRestore, bytes.NewBufferString(`{"file":"seed.sql"}`))
+	reqApp.Header.Set("Authorization", "Bearer app")
+	recApp := httptest.NewRecorder()
+	h.ServeHTTP(recApp, reqApp)
+	if recApp.Code != http.StatusUnauthorized {
+		t.Fatalf("with the app token: status = %d, want 401", recApp.Code)
 	}
 
 	reqOK := httptest.NewRequest(http.MethodPost, selfupdate.PathRestore, bytes.NewBufferString(`{"file":"seed.sql"}`))

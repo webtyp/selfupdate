@@ -66,7 +66,7 @@ func TestOpenSupervisor_AndBackupLoop(t *testing.T) {
 	}
 
 	appDir := filepath.Join(root, "acme-shop")
-	sup, token, err := selfupdate.OpenSupervisor(appDir, "acme/shop", rel, eng)
+	sup, tokens, err := selfupdate.OpenSupervisor(appDir, "acme/shop", rel, eng)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,10 +97,13 @@ func TestOpenSupervisor_AndBackupLoop(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, selfupdate.PathStatus, nil)
-	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Authorization", "Bearer "+tokens.App)
 	rec := httptest.NewRecorder()
-	sup.Handler(token).ServeHTTP(rec, req)
+	sup.Handler(tokens).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "v1.0.0") {
 		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if tokens.Restore == "" || tokens.Restore == tokens.App {
+		t.Fatalf("install must leave a restore token of its own, got app=%q restore=%q", tokens.App, tokens.Restore)
 	}
 }

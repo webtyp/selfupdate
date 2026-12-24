@@ -14,28 +14,33 @@ const BackupInterval = 24 * time.Hour
 // OpenSupervisor loads update.pub (if an earlier install left one: D41 migration), secrets/github_token and secrets/supervisor_token from dir
 // and returns the configured Supervisor and its bearer token.
 // Example: sup, token, err := selfupdate.OpenSupervisor(selfupdate.AppDir("shop"), "acme/shop", nil, nil)
-func OpenSupervisor(dir, repo string, rel Releases, eng Engine) (*Supervisor, string, error) {
+func OpenSupervisor(dir, repo string, rel Releases, eng Engine) (*Supervisor, Tokens, error) {
 	if !validRepo(repo) {
-		return nil, "", ErrAppRepo
+		return nil, Tokens{}, ErrAppRepo
 	}
 	var pub []byte // D41 migration: update.pub only on a server installed before keyless releases
 	if pubRaw, err := os.ReadFile(filepath.Join(dir, FilePublicKey)); err == nil {
 		if pub, err = DecodePublicKey(pubRaw); err != nil {
-			return nil, "", err
+			return nil, Tokens{}, err
 		}
 	} else if !os.IsNotExist(err) {
-		return nil, "", err
+		return nil, Tokens{}, err
 	}
 	ghBytes, err := os.ReadFile(filepath.Join(dir, DirSecrets, SecretGitHubToken))
 	if err != nil || strings.TrimSpace(string(ghBytes)) == "" {
-		return nil, "", ErrNoGitHubToken
+		return nil, Tokens{}, ErrNoGitHubToken
 	}
 	supBytes, err := os.ReadFile(filepath.Join(dir, DirSecrets, SecretSupervisorToken))
 	if err != nil || strings.TrimSpace(string(supBytes)) == "" {
-		return nil, "", ErrNoSupervisorToken
+		return nil, Tokens{}, ErrNoSupervisorToken
 	}
 	ghToken := strings.TrimSpace(string(ghBytes))
-	supToken := strings.TrimSpace(string(supBytes))
+	tokens := Tokens{App: strings.TrimSpace(string(supBytes))}
+	// A server installed before S4 has no restore token yet: /restore stays
+	// closed until the next install writes one.
+	if b, err := os.ReadFile(filepath.Join(dir, DirSecrets, SecretRestoreToken)); err == nil {
+		tokens.Restore = strings.TrimSpace(string(b))
+	}
 
 	if rel == nil {
 		rel = GitHub{Repo: repo, Token: ghToken}
@@ -45,7 +50,7 @@ func OpenSupervisor(dir, repo string, rel Releases, eng Engine) (*Supervisor, st
 	}
 	checker := Checker{Releases: rel, Repo: repo, PublicKey: pub}
 	applier := Applier{Engine: eng, Dir: dir}
-	return NewSupervisor(checker, applier, filepath.Join(dir, FileState)), supToken, nil
+	return NewSupervisor(checker, applier, filepath.Join(dir, FileState)), tokens, nil
 }
 
 // RunBackupLoop calls s.Backup() on every tick of every (BackupInterval when <= 0) until ctx is done.

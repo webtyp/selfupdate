@@ -143,6 +143,7 @@ func TestInstall_ProvisionsAndStarts(t *testing.T) {
 		selfupdate.SecretDatabaseOwnerURL: selfupdate.NonRootUID,
 		selfupdate.SecretDNSToken:         selfupdate.NonRootUID,
 		selfupdate.SecretSupervisorToken:  selfupdate.NonRootUID,
+		selfupdate.SecretRestoreToken:     0,
 		selfupdate.SecretTunnelToken:      selfupdate.NonRootUID,
 		selfupdate.SecretGitHubToken:      0,
 	}

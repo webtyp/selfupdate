@@ -270,6 +270,10 @@ func Install(cfg InstallConfig) (State, error) {
 	if err != nil {
 		return State{}, err
 	}
+	restoreToken, err := existingOrRandomSecret(filepath.Join(secretsDir, SecretRestoreToken))
+	if err != nil {
+		return State{}, err
+	}
 
 	db := databaseName(appName)
 	dbURL := fmt.Sprintf("postgres://%s_app:%s@%s:5432/%s?sslmode=disable", db, appPass, ServiceDB, db)
@@ -291,6 +295,7 @@ func Install(cfg InstallConfig) (State, error) {
 		{SecretDatabaseOwnerURL, dbOwnerURL, NonRootUID},
 		{SecretDNSToken, dnsToken, NonRootUID},
 		{SecretSupervisorToken, supToken, NonRootUID},
+		{SecretRestoreToken, restoreToken, rootUID},
 		{SecretTunnelToken, tunnelToken, NonRootUID},
 		{SecretGitHubToken, ghToken, rootUID},
 	}

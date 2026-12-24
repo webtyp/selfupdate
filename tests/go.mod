@@ -17,7 +17,7 @@ require (
 	webtyp.com/model v0.2.38
 	webtyp.com/orm v0.12.85
 	webtyp.com/router v0.5.31
-	webtyp.com/selfupdate v0.0.76
+	webtyp.com/selfupdate v0.0.77
 	webtyp.com/sqlite v0.3.56
 	webtyp.com/storage v0.2.17
 	webtyp.com/time v0.6.10

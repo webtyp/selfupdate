@@ -34,6 +34,8 @@ const (
 
 	SecretGitHubToken     = "github_token"
 	SecretSupervisorToken = "supervisor_token"
+	// SecretRestoreToken opens POST /restore: root only, never mounted into the app (S4).
+	SecretRestoreToken = "restore_token"
 	SecretTunnelToken     = "tunnel_token"
 	SecretDNSToken        = "dns_token"
 	SecretDBOwner         = "db_owner_password"

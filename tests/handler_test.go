@@ -13,7 +13,7 @@ import (
 
 func TestHandler_NoToken(t *testing.T) {
 	s, _ := defaultSupervisor(t, &fakeEngine{})
-	srv := httptest.NewServer(s.Handler("secret"))
+	srv := httptest.NewServer(s.Handler(selfupdate.Tokens{App: "secret"}))
 	defer srv.Close()
 
 	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/status", nil)
@@ -29,7 +29,7 @@ func TestHandler_NoToken(t *testing.T) {
 
 func TestHandler_WrongToken(t *testing.T) {
 	s, _ := defaultSupervisor(t, &fakeEngine{})
-	srv := httptest.NewServer(s.Handler("secret"))
+	srv := httptest.NewServer(s.Handler(selfupdate.Tokens{App: "secret"}))
 	defer srv.Close()
 
 	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/status", nil)
@@ -46,7 +46,7 @@ func TestHandler_WrongToken(t *testing.T) {
 
 func TestHandler_EmptyTokenDeniesAll(t *testing.T) {
 	s, _ := defaultSupervisor(t, &fakeEngine{})
-	srv := httptest.NewServer(s.Handler(""))
+	srv := httptest.NewServer(s.Handler(selfupdate.Tokens{}))
 	defer srv.Close()
 
 	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/status", nil)
@@ -63,7 +63,7 @@ func TestHandler_EmptyTokenDeniesAll(t *testing.T) {
 
 func TestHandler_Status(t *testing.T) {
 	s, _ := defaultSupervisor(t, &fakeEngine{})
-	srv := httptest.NewServer(s.Handler("secret"))
+	srv := httptest.NewServer(s.Handler(selfupdate.Tokens{App: "secret"}))
 	defer srv.Close()
 
 	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/status", nil)
@@ -87,7 +87,7 @@ func TestHandler_Status(t *testing.T) {
 
 func TestHandler_Check(t *testing.T) {
 	s, _ := defaultSupervisor(t, &fakeEngine{})
-	srv := httptest.NewServer(s.Handler("secret"))
+	srv := httptest.NewServer(s.Handler(selfupdate.Tokens{App: "secret"}))
 	defer srv.Close()
 
 	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/check", nil)
@@ -111,7 +111,7 @@ func TestHandler_Check(t *testing.T) {
 
 func TestHandler_CheckFails(t *testing.T) {
 	s, _ := defaultSupervisor(t, &fakeEngine{})
-	srv := httptest.NewServer(s.Handler("secret"))
+	srv := httptest.NewServer(s.Handler(selfupdate.Tokens{App: "secret"}))
 	defer srv.Close()
 
 	// Modify the supervisor to simulate a failed check.
@@ -128,7 +128,7 @@ func TestHandler_CheckFails(t *testing.T) {
 	checker := selfupdate.Checker{Releases: fakeReleases{err: errors.New(fakeErr)}}
 	s2 := selfupdate.NewSupervisor(checker, selfupdate.Applier{}, statePath)
 
-	srv2 := httptest.NewServer(s2.Handler("secret"))
+	srv2 := httptest.NewServer(s2.Handler(selfupdate.Tokens{App: "secret"}))
 	defer srv2.Close()
 
 	req, _ := http.NewRequest(http.MethodPost, srv2.URL+"/check", nil)
@@ -153,7 +153,7 @@ func TestHandler_CheckFails(t *testing.T) {
 
 func TestHandler_ApplyAccepted(t *testing.T) {
 	s, _ := defaultSupervisor(t, &fakeEngine{healthy: true})
-	srv := httptest.NewServer(s.Handler("secret"))
+	srv := httptest.NewServer(s.Handler(selfupdate.Tokens{App: "secret"}))
 	defer srv.Close()
 
 	// 1. Check
@@ -204,7 +204,7 @@ func TestHandler_ApplyAccepted(t *testing.T) {
 
 func TestHandler_ApplyNothing(t *testing.T) {
 	s, _ := defaultSupervisor(t, &fakeEngine{})
-	srv := httptest.NewServer(s.Handler("secret"))
+	srv := httptest.NewServer(s.Handler(selfupdate.Tokens{App: "secret"}))
 	defer srv.Close()
 
 	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/apply", nil)
@@ -221,7 +221,7 @@ func TestHandler_ApplyNothing(t *testing.T) {
 
 func TestHandler_WrongMethod(t *testing.T) {
 	s, _ := defaultSupervisor(t, &fakeEngine{})
-	srv := httptest.NewServer(s.Handler("secret"))
+	srv := httptest.NewServer(s.Handler(selfupdate.Tokens{App: "secret"}))
 	defer srv.Close()
 
 	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/apply", nil)
@@ -238,7 +238,7 @@ func TestHandler_WrongMethod(t *testing.T) {
 
 func TestHandler_UnknownPath(t *testing.T) {
 	s, _ := defaultSupervisor(t, &fakeEngine{})
-	srv := httptest.NewServer(s.Handler("secret"))
+	srv := httptest.NewServer(s.Handler(selfupdate.Tokens{App: "secret"}))
 	defer srv.Close()
 
 	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/nope", nil)

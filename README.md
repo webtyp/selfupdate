@@ -97,6 +97,8 @@ sudo docker compose -f /opt/shop/compose.yaml exec selfupdate \
   selfupdate restore shop backup.sql
 ```
 
+`POST /restore` does not take `supervisor_token`: the app container holds that one, and a flaw in the app must not put an old backup back. It takes `/opt/<app>/secrets/restore_token` (root only, never mounted into a container), which `selfupdate restore` reads. A server installed before it has none: the next `install` writes it, and until then `/restore` stays closed.
+
 ### Step 3b: Mount the App-Side "Updates" Screen (`selfupdate/updates`)
 
 ```go
