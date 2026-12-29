@@ -5,21 +5,21 @@ go 1.27.4
 require (
 	golang.org/x/term v0.49.0
 	webtyp.com/components v0.8.111
-	webtyp.com/crud v0.1.0
-	webtyp.com/ddl v0.0.69
+	webtyp.com/crud v0.1.1
+	webtyp.com/ddl v0.0.70
 	webtyp.com/deploy v0.3.0
 	webtyp.com/dom v0.13.48
 	webtyp.com/html v0.0.42
 	webtyp.com/lang v0.1.30
 	webtyp.com/model v0.3.0
 	webtyp.com/msgtype v0.1.2
-	webtyp.com/orm v0.12.87
-	webtyp.com/router v0.5.31
+	webtyp.com/orm v0.12.88
+	webtyp.com/router v0.5.32
 	webtyp.com/schedule v0.0.4
 	webtyp.com/svg v0.3.56
 	webtyp.com/time v0.6.10
 	webtyp.com/update v0.0.20
-	webtyp.com/view v0.7.0
+	webtyp.com/view v0.7.1
 	webtyp.com/widget v0.6.61
 )
 
@@ -32,16 +32,16 @@ require (
 	webtyp.com/context v0.0.23 // indirect
 	webtyp.com/country v0.0.10 // indirect
 	webtyp.com/crypto v0.0.34 // indirect
-	webtyp.com/definitioncheck v0.0.20 // indirect
+	webtyp.com/definitioncheck v0.0.22 // indirect
 	webtyp.com/document v0.0.6 // indirect
 	webtyp.com/escape v0.1.0 // indirect
-	webtyp.com/events v0.1.24 // indirect
+	webtyp.com/events v0.1.25 // indirect
 	webtyp.com/files v0.0.4 // indirect
 	webtyp.com/filetype v0.1.5 // indirect
 	webtyp.com/fmt v1.0.6 // indirect
 	webtyp.com/js v0.1.15 // indirect
 	webtyp.com/json v0.5.40 // indirect
-	webtyp.com/securityevent v0.0.15 // indirect
-	webtyp.com/storage v0.2.17 // indirect
+	webtyp.com/securityevent v0.0.16 // indirect
+	webtyp.com/storage v0.2.18 // indirect
 	webtyp.com/unixid v0.3.9 // indirect
 )
