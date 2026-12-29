@@ -10,14 +10,14 @@ require (
 	webtyp.com/crud v0.0.65
 	webtyp.com/crypto v0.0.34
 	webtyp.com/ddl v0.0.69
-	webtyp.com/deploy v0.2.128
+	webtyp.com/deploy v0.2.129
 	webtyp.com/ghaction v0.1.2
 	webtyp.com/gorelease v0.1.133
 	webtyp.com/lang v0.1.30
 	webtyp.com/model v0.2.39
 	webtyp.com/orm v0.12.87
 	webtyp.com/router v0.5.31
-	webtyp.com/selfupdate v0.0.77
+	webtyp.com/selfupdate v0.0.78
 	webtyp.com/sqlite v0.3.56
 	webtyp.com/storage v0.2.17
 	webtyp.com/time v0.6.10

@@ -6,19 +6,25 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 )
 
 // ErrGitHubStatus: GitHub answered something other than 200.
 var ErrGitHubStatus = errors.New("selfupdate: GitHub answered")
 
+// ErrGitHubToken: the token cannot download the app's releases or its image, so a server cannot use it.
+var ErrGitHubToken = errors.New("selfupdate: the GitHub token must be classic, with the permissions repo and read:packages")
+
 const (
-	defaultAPI    = "https://api.github.com"
-	latestPath    = "/repos/%s/releases/latest"
-	headerAccept  = "Accept"
-	headerAuth    = "Authorization"
-	bearerPrefix  = "Bearer "
-	acceptJSON    = "application/vnd.github+json"
-	acceptBinary  = "application/octet-stream"
+	defaultAPI   = "https://api.github.com"
+	latestPath   = "/repos/%s/releases/latest"
+	repoPath     = "/repos/%s"
+	headerScopes = "X-OAuth-Scopes" // GitHub lists a classic token's permissions here; other kinds have none
+	headerAccept = "Accept"
+	headerAuth   = "Authorization"
+	bearerPrefix = "Bearer "
+	acceptJSON   = "application/vnd.github+json"
+	acceptBinary = "application/octet-stream"
 )
 
 // Release is one published version and its files.
@@ -43,7 +49,7 @@ type Releases interface {
 // required for a private repository.
 // Example: gh := selfupdate.GitHub{Repo: "acme/shop", Token: token}
 type GitHub struct {
-	Repo   string       // "owner/name"
+	Repo   string // "owner/name"
 	Token  string
 	API    string       // "" = https://api.github.com; tests point it at an httptest.Server
 	Client *http.Client // nil = http.DefaultClient
@@ -77,6 +83,37 @@ func (g GitHub) Latest() (Release, error) {
 // HTTP client drops the Authorization header on that cross-host redirect.
 func (g GitHub) Download(a Asset) ([]byte, error) { return g.get(a.URL, acceptBinary) }
 
+// CheckServerToken answers ErrGitHubToken when Token cannot do what a server needs: read Repo's releases and pull its
+// image. GitHub's image registry takes only classic tokens.
+// Example: err := selfupdate.GitHub{Repo: "acme/shop", Token: typed}.CheckServerToken()
+func (g GitHub) CheckServerToken() error {
+	resp, err := g.request(g.api()+fmt.Sprintf(repoPath, g.Repo), acceptJSON)
+	if err != nil {
+		return err
+	}
+	resp.Body.Close()
+	switch resp.StatusCode {
+	case http.StatusOK:
+	case http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound:
+		return ErrGitHubToken
+	default:
+		return fmt.Errorf("%w %d for %s", ErrGitHubStatus, resp.StatusCode, g.Repo)
+	}
+	repo, packages := false, false
+	for _, scope := range strings.Split(resp.Header.Get(headerScopes), ",") {
+		switch strings.TrimSpace(scope) {
+		case "repo":
+			repo = true
+		case "read:packages", "write:packages":
+			packages = true
+		}
+	}
+	if !repo || !packages {
+		return ErrGitHubToken
+	}
+	return nil
+}
+
 func (g GitHub) api() string {
 	if g.API != "" {
 		return g.API
@@ -91,7 +128,7 @@ func (g GitHub) client() *http.Client {
 	return http.DefaultClient
 }
 
-func (g GitHub) get(url, accept string) ([]byte, error) {
+func (g GitHub) request(url, accept string) (*http.Response, error) {
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
@@ -100,7 +137,11 @@ func (g GitHub) get(url, accept string) ([]byte, error) {
 	if g.Token != "" {
 		req.Header.Set(headerAuth, bearerPrefix+g.Token)
 	}
-	resp, err := g.client().Do(req)
+	return g.client().Do(req)
+}
+
+func (g GitHub) get(url, accept string) ([]byte, error) {
+	resp, err := g.request(url, accept)
 	if err != nil {
 		return nil, err
 	}

@@ -1,7 +1,6 @@
 package tests
 
 import (
-	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
@@ -51,53 +50,6 @@ func TestTarget_Validation(t *testing.T) {
 	}
 }
 
-func TestTarget_Check_HealthyAndUnhealthy(t *testing.T) {
-	tmp := t.TempDir()
-	serverDir := filepath.Join(tmp, "web", "server")
-	if err := os.MkdirAll(serverDir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(serverDir, "main.go"), []byte("package main\nfunc main(){}"), 0644); err != nil {
-		t.Fatal(err)
-	}
-
-	plan := deploy.Plan{
-		Name:   "shop",
-		Domain: "app.example.com",
-		Target: selfupdate.Server,
-	}
-
-	// 1. Unhealthy probe
-	tgtUnhealthy, _ := selfupdate.NewTarget(selfupdate.TargetConfig{
-		RootDir: tmp,
-		Probe: func(url string) (int, error) {
-			return http.StatusBadGateway, nil
-		},
-	})
-	missing, err := tgtUnhealthy.Check(plan, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(missing) != 1 || missing[0].Fix != deploy.FixAutomatic {
-		t.Fatalf("expected the install as 1 automatic missing item (D39), got %+v", missing)
-	}
-
-	// 2. Healthy probe
-	tgtHealthy, _ := selfupdate.NewTarget(selfupdate.TargetConfig{
-		RootDir: tmp,
-		Probe: func(url string) (int, error) {
-			return http.StatusOK, nil
-		},
-	})
-	missing, err = tgtHealthy.Check(plan, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(missing) != 0 {
-		t.Fatalf("expected 0 missing items, got %+v", missing)
-	}
-}
-
 func TestTarget_Check_Secrets(t *testing.T) {
 	tmp := t.TempDir()
 	serverDir := filepath.Join(tmp, "web", "server")
@@ -110,9 +62,11 @@ func TestTarget_Check_Secrets(t *testing.T) {
 
 	store := make(mapStore)
 	tgt, _ := selfupdate.NewTarget(selfupdate.TargetConfig{
-		RootDir: tmp,
-		Probe:   func(url string) (int, error) { return http.StatusOK, nil },
-		Store:   store,
+		RootDir:   tmp,
+		Store:     store,
+		Repo:      "acme/shop",
+		ServerSSH: testHost,
+		RunSSH:    (&fakeServer{}).run,
 	})
 
 	plan := deploy.Plan{

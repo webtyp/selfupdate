@@ -51,6 +51,10 @@ const (
 	// EnvLANAddress is the .env key with the host address the office door is published on (127.0.0.1 on a dev PC).
 	EnvLANAddress = "LAN_ADDRESS"
 
+	// envComposeProfiles is the .env key docker compose reads by itself: profileTunnel starts cloudflared, empty does not.
+	envComposeProfiles = "COMPOSE_PROFILES"
+	profileTunnel      = "tunnel"
+
 	// Environment of the app container (the app reads secrets as <KEY>_FILE with webtyp/env).
 	EnvPort            = "PORT"
 	EnvInternetPort    = "INTERNET_PORT"

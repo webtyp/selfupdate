@@ -9,7 +9,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-
 )
 
 var (
@@ -51,6 +50,9 @@ type Engine interface {
 	LoadSQL(r io.Reader) error
 }
 
+// fileApplyLock, in the app's folder, is held while the app is switched to another version.
+const fileApplyLock = "apply.lock"
+
 // Applier switches the app to a verified version and returns to the previous
 // one when the new one does not become healthy.
 // Example: next, err := selfupdate.Applier{Engine: selfupdate.Compose{Dir: dir}, Dir: dir}.Apply(state, m)
@@ -66,7 +68,26 @@ type Applier struct {
 
 // Apply runs docs/diagrams/APPLY_FLOW.md and returns the state to keep (also saved).
 func (a Applier) Apply(s State, u Update) (State, error) {
+	unlock, err := lockFile(filepath.Join(a.Dir, fileApplyLock))
+	if err != nil {
+		return s, err
+	}
+	defer unlock()
+	return a.applyLocked(s, u)
+}
+
+// applyLocked is Apply for a caller that already holds the app's lock.
+func (a Applier) applyLocked(s State, u Update) (State, error) {
 	m := u.Manifest
+	// Whoever held the lock may have switched the app meanwhile.
+	if now, err := LoadState(a.statePath()); err != nil {
+		return s, err
+	} else if now.Version != "" && now.Version != s.Version {
+		if now.Version == m.Version {
+			return now, nil
+		}
+		return now, ErrBusy
+	}
 	if err := a.backup(s.Version); err != nil {
 		return s, err
 	}

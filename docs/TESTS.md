@@ -89,10 +89,18 @@
 | [TestSupervisor_CheckFindsVersion](../tests/supervisor_test.go) | `Supervisor.Check` enters `PhaseAvailable` when update exists. |
 | [TestSupervisor_CheckNothingNewer](../tests/supervisor_test.go) | `Supervisor.Check` returns to `PhaseIdle` when up to date. |
 | [TestSupervisor_StartsIdle](../tests/supervisor_test.go) | `NewSupervisor` starts in `PhaseIdle`. |
-| [TestTarget_AsksForTheServerSSHAndSavesIt](../tests/server_ssh_test.go) | Without `SERVER_SSH`, `Check` asks for it (input, not secret, refuses an ssh option), saves it, and `Provision` runs exactly `ssh <host> sudo -n /usr/local/bin/selfupdate install <owner/repo>`. |
-| [TestTarget_ProvisionStreamsAndNamesTheFirstTimeCommand](../tests/server_ssh_test.go) | Every server line reaches the log; when sudo asks for a password, `ErrNoInstallRule` names the one command to run once. |
-| [TestTarget_ProvisionLeavesAHealthyServerAlone](../tests/server_ssh_test.go) | A server that answers `/health` is not touched. |
-| [TestTarget_Check_HealthyAndUnhealthy](../tests/target_test.go) | `Target.Check` validates running stack health. |
+| [TestTarget_AsksForTheServerSSHAndSavesIt](../tests/server_ssh_test.go) | Without `SERVER_SSH`, `Check` asks for it (input, not secret, refuses an ssh option) and saves it. |
+| [TestTarget_CheckNamesWhatTheServerLacks](../tests/server_ssh_test.go) | A server that is off, or without the sudo rule, is named by `Check` before a version is built. |
+| [TestTarget_CheckAsksForTheGitHubTokenOnlyForANewServer](../tests/server_ssh_test.go) | A new server needs a GitHub token that can download the app; one that runs it keeps its own. |
+| [TestTarget_InstallVersionSendsNoKeyToAServerThatHasThem](../tests/server_ssh_test.go) | `InstallVersion` runs exactly the command line the sudo rule allows, sends no key and makes none. |
+| [TestTarget_InstallVersionHandsANewServerItsKeys](../tests/server_ssh_test.go) | The keys a server says it lacks go through the command's input, never its arguments or the log. |
+| [TestTarget_InstallVersionTellsWhyItIsNotInstalled](../tests/server_ssh_test.go) | Only the version the server confirms counts as installed; every other end says why. |
+| [TestGitHub_CheckServerToken](../tests/server_ssh_test.go) | The server's GitHub token must be classic with `repo` and `read:packages`. |
+| [TestReinstall_NewerVersionCopiesTheDatabaseFirst](../tests/reinstall_test.go) | Repeating `install` with a newer version copies the database before it changes anything and keeps `LAN_ADDRESS`. |
+| [TestReinstall_VersionThatFailsIsTakenBackOnce](../tests/reinstall_test.go) | A version that does not answer is taken back and is not tried again; the next one installs. |
+| [TestReinstall_SameVersionTouchesNoData](../tests/reinstall_test.go) | Repeating `install` with the running version does not migrate or switch. |
+| [TestInstallInput_TravelsAndNeverShowsAValue](../tests/reinstall_test.go) | The keys arrive whole through the input; a malformed line is refused without repeating it. |
+| [TestApply_LeavesAloneAnAppSomeoneElseSwitched](../tests/apply_test.go) | The supervisor and `install` never switch the same app twice or back to an older version. |
 | [TestTarget_Check_Secrets](../tests/target_test.go) | `Target.Check` verifies required secret files exist. |
 | [TestTarget_Validation](../tests/target_test.go) | `NewTarget` validates `RootDir` and target configuration. |
 | [TestReleaseWorkflowIsInSync](../tests/workflow_sync_test.go) | `.github/workflows/release.yml` matches `gorelease.BinaryRelease`. |
@@ -117,3 +125,6 @@
 | [TestHostBootstrapScriptInSync](../tests/host_test.go) | `scripts/install.sh` stays in sync with `InstallScriptSh()` and parses cleanly with `bash -n` (D2). |
 | [TestSNIProxyRoutesTwoTLSAppsWithoutTerminatingTLS](../tests/host_sni_test.go) | `SNIProxy` routes two TLS domains to distinct backends by peeking ClientHello SNI without terminating TLS (D9). |
 | [TestHostProvisioningInDebian13VM](../tests/host_vm_test.go) | Live Debian 13 KVM integration test (`WEBTYP_VM_TEST=1`): runs `selfupdate host` twice (root, then `deploy` via `sudo -n`) and verifies all D1/D5/D6/D9 invariants. |
+| [TestInstallPutsDockerWithoutCuttingBridges](../tests/docker_vm_test.go) | `selfupdate install` on a Debian 13 without Docker installs it; traffic across a network bridge (virtual machines) never stops, and a second install does not restart Docker. Needs `WEBTYP_VM_TEST=1`. |
+| [TestInstall_WithoutTunnelTokenStartsNoTunnel](../tests/no_tunnel_test.go) | Without a tunnel token the app is installed for the local network only: `docker compose` starts no `cloudflared`. |
+| [TestTargetInstallsOverRealSSH](../tests/install_ssh_vm_test.go) | Against a real Debian 13 over SSH: a user without administrator password can run only the install, and the keys reach the server without appearing in any log. Needs `WEBTYP_VM_TEST=1`. |

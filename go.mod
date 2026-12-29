@@ -7,7 +7,7 @@ require (
 	webtyp.com/components v0.8.111
 	webtyp.com/crud v0.0.65
 	webtyp.com/ddl v0.0.69
-	webtyp.com/deploy v0.2.128
+	webtyp.com/deploy v0.2.129
 	webtyp.com/dom v0.13.48
 	webtyp.com/html v0.0.42
 	webtyp.com/lang v0.1.30

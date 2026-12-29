@@ -165,6 +165,8 @@ services:
     depends_on:
       db: { condition: service_healthy }
   cloudflared:
+    # Only with a tunnel token (COMPOSE_PROFILES in .env): without one the app is reached from the local network only.
+    profiles: [tunnel]
     image: {{.TunnelImage}}
     restart: unless-stopped
     command: ["tunnel", "--no-autoupdate", "run"]

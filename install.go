@@ -16,6 +16,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"webtyp.com/update"
 )
 
 var (
@@ -25,8 +27,8 @@ var (
 	ErrNoGitHubToken = errors.New("selfupdate: github token is required")
 	// ErrNoSupervisorToken: secrets/supervisor_token is missing or empty.
 	ErrNoSupervisorToken = errors.New("selfupdate: supervisor token is required")
-	// ErrNoTunnelToken: tunnel token is required.
-	ErrNoTunnelToken = errors.New("selfupdate: tunnel token is required")
+	// ErrFailedBefore: this version was tried on this server, did not work and was taken back: publish another one.
+	ErrFailedBefore = errors.New("selfupdate: this version already failed on this server")
 	// ErrNoDNSToken: DNS token is required.
 	ErrNoDNSToken = errors.New("selfupdate: DNS token is required")
 	// ErrNoRelease: the repository has no release to install.
@@ -132,10 +134,10 @@ type InstallConfig struct {
 	Repo            string
 	Root            string // "" = DirRoot ("/opt")
 	SupervisorImage string // "" = the latest signed supervisor release (ResolveSupervisorImage); else SupervisorImageName pinned by digest
-	LANAddress      string // "" = DefaultLANAddress
+	LANAddress      string // "" = the one of the earlier install, else DefaultLANAddress
 	PublicKey       string // D41 migration: an earlier install's update.pub (base64 or raw P-256); "" = keyless releases only
 	GitHubToken     string
-	TunnelToken     string
+	TunnelToken     string // "" = no tunnel: the app is not on the internet, only on the local network
 	DNSToken        string
 
 	Releases           Releases
@@ -202,14 +204,23 @@ func Install(cfg InstallConfig) (State, error) {
 			return State{}, err
 		}
 	}
+	logOut := cfg.Log
+	if logOut == nil {
+		logOut = io.Discard
+	}
+	logf := func(format string, args ...any) {
+		fmt.Fprintf(logOut, format+lineEnd, args...)
+	}
+	// The rule goes first: a person runs install once by hand, and DEPLOY repeats it with the tokens.
+	if err := allowRepeating(cfg, logf); err != nil {
+		return State{}, err
+	}
+
 	ghToken := strings.TrimSpace(cfg.GitHubToken)
 	if ghToken == "" {
 		return State{}, ErrNoGitHubToken
 	}
 	tunnelToken := strings.TrimSpace(cfg.TunnelToken)
-	if tunnelToken == "" {
-		return State{}, ErrNoTunnelToken
-	}
 	dnsToken := strings.TrimSpace(cfg.DNSToken)
 	if dnsToken == "" {
 		return State{}, ErrNoDNSToken
@@ -229,13 +240,6 @@ func Install(cfg InstallConfig) (State, error) {
 	appName, domain, err := ParseComposeApp(u.Compose)
 	if err != nil {
 		return State{}, err
-	}
-	logOut := cfg.Log
-	if logOut == nil {
-		logOut = io.Discard
-	}
-	logf := func(format string, args ...any) {
-		fmt.Fprintf(logOut, format+lineEnd, args...)
 	}
 	logf("release verified: %s (%s)", u.Manifest.Version, appName)
 
@@ -257,6 +261,13 @@ func Install(cfg InstallConfig) (State, error) {
 			return State{}, err
 		}
 	}
+
+	// Held to the end: the supervisor of an installed app must not switch it meanwhile.
+	unlock, err := lockFile(filepath.Join(dir, fileApplyLock))
+	if err != nil {
+		return State{}, err
+	}
+	defer unlock()
 
 	ownerPass, err := existingOrRandomSecret(filepath.Join(secretsDir, SecretDBOwner))
 	if err != nil {
@@ -283,11 +294,12 @@ func Install(cfg InstallConfig) (State, error) {
 	if chown == nil {
 		chown = os.Chown
 	}
-	secrets := []struct {
+	type ownedSecret struct {
 		name string
 		data string
 		uid  int
-	}{
+	}
+	secrets := []ownedSecret{
 		{SecretDBOwner, ownerPass, rootUID},
 		{SecretDBApp, appPass, rootUID},
 		{FileInitDB, InitDBSQL(db, appPass), PostgresUID},
@@ -296,8 +308,10 @@ func Install(cfg InstallConfig) (State, error) {
 		{SecretDNSToken, dnsToken, NonRootUID},
 		{SecretSupervisorToken, supToken, NonRootUID},
 		{SecretRestoreToken, restoreToken, rootUID},
-		{SecretTunnelToken, tunnelToken, NonRootUID},
 		{SecretGitHubToken, ghToken, rootUID},
+	}
+	if tunnelToken != "" {
+		secrets = append(secrets, ownedSecret{SecretTunnelToken, tunnelToken, NonRootUID})
 	}
 	for _, s := range secrets {
 		p := filepath.Join(secretsDir, s.name)
@@ -321,20 +335,41 @@ func Install(cfg InstallConfig) (State, error) {
 	} else if err := writeAtomic(filepath.Join(dir, FilePublicKey), pub); err != nil {
 		return State{}, err
 	}
-	if err := writeAtomic(filepath.Join(dir, FileCompose), u.Compose); err != nil {
+	running, err := LoadState(filepath.Join(dir, FileState))
+	if err != nil {
 		return State{}, err
+	}
+	installed := running.Version != ""
+	if !installed { // an installed app gets the new compose.yaml from Apply, which can put the old one back
+		if err := writeAtomic(filepath.Join(dir, FileCompose), u.Compose); err != nil {
+			return State{}, err
+		}
 	}
 
 	lanAddr := cfg.LANAddress
 	if lanAddr == "" {
+		if lanAddr, err = readEnv(filepath.Join(dir, FileEnv), EnvLANAddress); err != nil && !os.IsNotExist(err) {
+			return State{}, err
+		}
+	}
+	if lanAddr == "" {
 		lanAddr = DefaultLANAddress
 	}
 	ref := u.Manifest.Reference()
+	envImage := ref
+	if installed {
+		envImage = running.Image // Apply changes it once the database is copied and migrated
+	}
+	profiles := ""
+	if tunnelToken != "" {
+		profiles = profileTunnel
+	}
 	envData := strings.Join([]string{
-		EnvAppImage + envSeparator + ref,
+		EnvAppImage + envSeparator + envImage,
 		EnvAppDomain + envSeparator + domain,
 		EnvSupervisorImage + envSeparator + supImage,
 		EnvLANAddress + envSeparator + lanAddr,
+		envComposeProfiles + envSeparator + profiles,
 	}, lineEnd) + lineEnd
 	if err := writeAtomic(filepath.Join(dir, FileEnv), []byte(envData)); err != nil {
 		return State{}, err
@@ -358,9 +393,11 @@ func Install(cfg InstallConfig) (State, error) {
 		Sleep:  cfg.Sleep,
 	}
 
-	logf("pulling image %s", ref)
-	if err := eng.Pull(ref); err != nil {
-		return State{}, err
+	if !installed {
+		logf("pulling image %s", ref)
+		if err := eng.Pull(ref); err != nil {
+			return State{}, err
+		}
 	}
 	logf("starting database")
 	if err := up(dir, ServiceDB); err != nil {
@@ -376,6 +413,10 @@ func Install(cfg InstallConfig) (State, error) {
 		return State{}, ErrDBUnhealthy
 	}
 	logf("database healthy (%ds)", int(applier.now().Sub(dbStart).Seconds()))
+
+	if installed {
+		return updateInstalled(applier, running, u, func() error { return up(dir) }, logOut)
+	}
 
 	logf("running migrations")
 	if err := eng.Migrate(ref); err != nil {
@@ -397,25 +438,58 @@ func Install(cfg InstallConfig) (State, error) {
 	if err := st.Save(filepath.Join(dir, FileState)); err != nil {
 		return State{}, err
 	}
-	if cfg.SudoUser != "" && cfg.SudoUser != rootUser {
-		sudoersDir, check := cfg.SudoersDir, cfg.CheckSudoers
-		if sudoersDir == "" {
-			sudoersDir = DirSudoers
-		}
-		if check == nil {
-			check = visudoCheck
-		}
-		checkBinary := cfg.CheckBinary
-		if checkBinary == nil {
-			checkBinary = RootOnlyWritable
-		}
-		path, err := writeInstallRule(sudoersDir, appName, cfg.SudoUser, cfg.Repo, check, checkBinary)
-		if err != nil {
-			return st, err
-		}
-		logf("sudo rule %s: %s may run `%s` without a password, nothing else", path, cfg.SudoUser, InstallCommand(cfg.Repo))
-	}
 	return st, nil
+}
+
+// updateInstalled takes an app that is already on this server to u the way the supervisor does: it copies the database,
+// migrates, switches and, when the new version does not answer, goes back to the running one. Then it starts whatever
+// else the install changed (the supervisor's image, the address, the tunnel).
+func updateInstalled(a Applier, running State, u Update, upAll func() error, logOut io.Writer) (State, error) {
+	version := u.Manifest.Version
+	if update.IsOutdated(running.Version, version) {
+		if running.HasFailed(version) {
+			return running, fmt.Errorf("%w: %s", ErrFailedBefore, version)
+		}
+		fmt.Fprintf(logOut, "updating %s → %s"+lineEnd, running.Version, version)
+		next, err := a.applyLocked(running, u)
+		if err != nil {
+			logServiceFailure(logOut, a.Engine, ServiceApp)
+			return next, err
+		}
+		running = next
+	}
+	if err := upAll(); err != nil {
+		return running, err
+	}
+	if !a.waitHealthy() {
+		logServiceFailure(logOut, a.Engine, ServiceApp)
+		return running, ErrUnhealthy
+	}
+	fmt.Fprintf(logOut, "app healthy on %s"+lineEnd, running.Version)
+	return running, nil
+}
+
+// allowRepeating leaves the sudoers line (D39) for the person who ran `sudo selfupdate install`, if there is one.
+func allowRepeating(cfg InstallConfig, logf func(string, ...any)) error {
+	if cfg.SudoUser == "" || cfg.SudoUser == rootUser {
+		return nil
+	}
+	sudoersDir, check, checkBinary := cfg.SudoersDir, cfg.CheckSudoers, cfg.CheckBinary
+	if sudoersDir == "" {
+		sudoersDir = DirSudoers
+	}
+	if check == nil {
+		check = visudoCheck
+	}
+	if checkBinary == nil {
+		checkBinary = RootOnlyWritable
+	}
+	path, err := writeInstallRule(sudoersDir, cfg.SudoUser, cfg.Repo, check, checkBinary)
+	if err != nil {
+		return err
+	}
+	logf("sudo rule %s: %s may run `%s` without a password, nothing else", path, cfg.SudoUser, InstallCommand(cfg.Repo))
+	return nil
 }
 
 func waitServiceHealthy(eng Engine, service string, wait, every time.Duration, now func() time.Time, sleep func(time.Duration)) bool {

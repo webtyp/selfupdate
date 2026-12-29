@@ -54,9 +54,14 @@ func InstallRule(user, repo string) string {
 	return rule
 }
 
-// writeInstallRule writes InstallRule into dir/selfupdate-<app> (0440) after check accepts it as a whole file; it is
+// installRuleFile names the sudoers file of repo. sudo skips a file whose name has a dot, so it carries none.
+func installRuleFile(repo string) string {
+	return installRulePrefix + strings.NewReplacer(repoSlash, "-", domainDot, "_").Replace(repo)
+}
+
+// writeInstallRule writes InstallRule into dir/selfupdate-<owner>-<repo> (0440) after check accepts it as a whole file; it is
 // written beside its final place under a name sudo skips (it contains a dot) and renamed only once valid.
-func writeInstallRule(dir, appName, user, repo string, check, checkBinary func(path string) error) (string, error) {
+func writeInstallRule(dir, user, repo string, check, checkBinary func(path string) error) (string, error) {
 	if !validUser(user) {
 		return "", ErrSudoUser
 	}
@@ -66,7 +71,7 @@ func writeInstallRule(dir, appName, user, repo string, check, checkBinary func(p
 	if !validRepo(repo) {
 		return "", ErrAppRepo
 	}
-	final := filepath.Join(dir, installRulePrefix+appName)
+	final := filepath.Join(dir, installRuleFile(repo))
 	tmp := final + ".new"
 	if err := os.WriteFile(tmp, []byte(InstallRule(user, repo)), installRuleMode); err != nil {
 		return "", err

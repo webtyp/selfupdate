@@ -3,6 +3,7 @@ package tests
 import (
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,84 +28,232 @@ func appWithServerMain(t *testing.T) string {
 
 var shopPlan = deploy.Plan{Name: "shop", Domain: "app.example.com", Target: selfupdate.Server}
 
-func down(string) (int, error) { return http.StatusBadGateway, nil }
+const (
+	testHost     = "deploy@203.0.113.7"
+	typedInstall = "sudo -n " + selfupdate.BinPath + " " + selfupdate.CommandInstall + " acme/shop"
+)
 
-// Without SERVER_SSH, DEPLOY asks for it once (not a secret), saves it, and the install becomes automatic.
+// fakeServer answers what a server says over SSH: to Check, the lines of check; to each install, the next of installs.
+type fakeServer struct {
+	check    []string
+	checkErr error
+	installs []serverAnswer
+	ran      []string // each install's command line
+	inputs   []string // what each install received through its standard input
+}
+
+type serverAnswer struct {
+	lines []string
+	err   error
+}
+
+func (s *fakeServer) run(host string, args []string, input []byte, line func(string)) error {
+	command := strings.Join(args, " ")
+	answer := serverAnswer{s.check, s.checkErr}
+	if command == typedInstall {
+		answer = s.installs[len(s.ran)]
+		s.ran = append(s.ran, host+" "+command)
+		s.inputs = append(s.inputs, string(input))
+	}
+	for _, l := range answer.lines {
+		line(l)
+	}
+	return answer.err
+}
+
+// fakeDNSMaker stands for goflare's maker: made counts the tokens it created.
+type fakeDNSMaker struct{ made int }
+
+func (*fakeDNSMaker) ID() deploy.MakerID { return "fake.DNSToken" }
+func (*fakeDNSMaker) Check(deploy.Plan, deploy.Secret) ([]deploy.Missing, error) {
+	return nil, nil
+}
+func (m *fakeDNSMaker) Make(deploy.Plan, deploy.Secret) (string, error) {
+	m.made++
+	return "dns-secret", nil
+}
+
+func targetOf(t *testing.T, s *fakeServer, change func(*selfupdate.TargetConfig)) *selfupdate.Target {
+	t.Helper()
+	cfg := selfupdate.TargetConfig{RootDir: appWithServerMain(t), Repo: "acme/shop", ServerSSH: testHost, RunSSH: s.run,
+		CheckGitHubToken: func(_, token string) error {
+			if token != "gh-secret" {
+				return selfupdate.ErrGitHubToken
+			}
+			return nil
+		}}
+	if change != nil {
+		change(&cfg)
+	}
+	tgt, err := selfupdate.NewTarget(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tgt
+}
+
+func exit1(lines ...string) serverAnswer { return serverAnswer{lines, errors.New("exit status 1")} }
+
+// Without SERVER_SSH, DEPLOY asks for it once (not a secret) and saves it.
 func TestTarget_AsksForTheServerSSHAndSavesIt(t *testing.T) {
 	var saved string
-	var ran []string
-	tgt, err := selfupdate.NewTarget(selfupdate.TargetConfig{
-		RootDir:       appWithServerMain(t),
-		Probe:         down,
-		Repo:          "acme/shop",
-		SaveServerSSH: func(v string) error { saved = v; return nil },
-		RunSSH: func(host string, args []string, line func(string)) error {
-			ran = append([]string{host}, args...)
-			line("app healthy (3s)")
-			return nil
-		},
+	tgt := targetOf(t, &fakeServer{}, func(c *selfupdate.TargetConfig) {
+		c.ServerSSH, c.SaveServerSSH = "", func(v string) error { saved = v; return nil }
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	missing, err := tgt.Check(shopPlan, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(missing) != 2 || missing[0].Fix != deploy.FixInput || missing[0].Secret || missing[1].Fix != deploy.FixAutomatic {
-		t.Fatalf("want [SSH address (input, not secret), install (automatic)], got %+v", missing)
+	if err != nil || len(missing) != 1 || missing[0].Fix != deploy.FixInput || missing[0].Secret {
+		t.Fatalf("want the SSH address (input, not secret), got %+v, %v", missing, err)
 	}
 	if err := missing[0].Accept("-oProxyCommand=evil"); !errors.Is(err, selfupdate.ErrServerSSHValue) {
 		t.Fatalf("an ssh option as destination: err = %v, want ErrServerSSHValue", err)
 	}
-	if err := missing[0].Accept(" deploy@203.0.113.7 "); err != nil || saved != "deploy@203.0.113.7" {
+	if err := missing[0].Accept(" " + testHost + " "); err != nil || saved != testHost {
 		t.Fatalf("Accept: err = %v, saved = %q", err, saved)
 	}
-	if err := tgt.Provision(shopPlan, nil); err != nil {
-		t.Fatal(err)
-	}
-	want := []string{"deploy@203.0.113.7", "sudo", "-n", selfupdate.BinPath, selfupdate.CommandInstall, "acme/shop"}
-	if strings.Join(ran, " ") != strings.Join(want, " ") {
-		t.Fatalf("ssh ran %q, want exactly the typed install %q", ran, want)
+	if missing, err = tgt.Check(shopPlan, nil); err != nil || len(missing) != 0 {
+		t.Fatalf("after it is saved: %+v, %v", missing, err)
 	}
 }
 
-// Every line the server prints reaches the log, and a missing sudoers line names the one command to run once.
-func TestTarget_ProvisionStreamsAndNamesTheFirstTimeCommand(t *testing.T) {
-	var logged []string
-	tgt, _ := selfupdate.NewTarget(selfupdate.TargetConfig{
-		RootDir:   appWithServerMain(t),
-		Probe:     down,
-		Repo:      "acme/shop",
-		ServerSSH: "deploy@203.0.113.7",
-		Log:       func(a ...any) { logged = append(logged, a[0].(string)) },
-		RunSSH: func(_ string, _ []string, line func(string)) error {
-			line("sudo: a password is required")
-			return errors.New("exit status 1")
-		},
-	})
-	err := tgt.Provision(shopPlan, nil)
-	if !errors.Is(err, selfupdate.ErrNoInstallRule) || !strings.Contains(err.Error(), "ssh -t deploy@203.0.113.7 sudo /usr/local/bin/selfupdate install acme/shop") {
-		t.Fatalf("err = %v, want ErrNoInstallRule with the first-time command", err)
+// What only a person can fix is named before the version is built, not after.
+func TestTarget_CheckNamesWhatTheServerLacks(t *testing.T) {
+	unreachable := &fakeServer{check: []string{"ssh: connect to host: timed out"}, checkErr: errors.New("exit status 255")}
+	missing, err := targetOf(t, unreachable, nil).Check(shopPlan, nil)
+	if err != nil || len(missing) != 1 || missing[0].Fix != deploy.FixManual || !strings.Contains(string(missing[0].Why), "timed out") {
+		t.Fatalf("server off: %+v, %v", missing, err)
 	}
-	if len(logged) != 2 || logged[1] != "sudo: a password is required" {
+
+	noRepo := func(c *selfupdate.TargetConfig) { c.Repo = "" }
+	missing, err = targetOf(t, &fakeServer{}, noRepo).Check(shopPlan, nil)
+	if err != nil || len(missing) != 1 || missing[0].Fix != deploy.FixManual {
+		t.Fatalf("no GitHub repository: %+v, %v", missing, err)
+	}
+
+	noRule := &fakeServer{check: []string{"selfupdate-check: no sudo rule", "selfupdate-check: app not installed"}}
+	missing, err = targetOf(t, noRule, nil).Check(shopPlan, nil)
+	if err != nil || len(missing) != 1 || missing[0].Fix != deploy.FixManual ||
+		!strings.Contains(string(missing[0].Steps[0]), "ssh -t "+testHost+" sudo /usr/local/bin/selfupdate install acme/shop") {
+		t.Fatalf("no sudo rule: %+v, %v", missing, err)
+	}
+}
+
+// A new server needs a GitHub token that can really download the app; one that already runs it keeps its own.
+func TestTarget_CheckAsksForTheGitHubTokenOnlyForANewServer(t *testing.T) {
+	stored := "too-weak"
+	withToken := func(c *selfupdate.TargetConfig) {
+		c.GitHubToken = func() (string, error) { return stored, nil }
+		c.SaveGitHubToken = func(v string) error { stored = v; return nil }
+	}
+	tgt := targetOf(t, &fakeServer{check: []string{"selfupdate-check: app not installed"}}, withToken)
+	missing, err := tgt.Check(shopPlan, nil)
+	if err != nil || len(missing) != 1 || missing[0].Fix != deploy.FixInput || !missing[0].Secret {
+		t.Fatalf("new server: %+v, %v", missing, err)
+	}
+	if err := missing[0].Accept("other"); !errors.Is(err, selfupdate.ErrGitHubToken) || stored != "too-weak" {
+		t.Fatalf("a token without the permissions: %v, stored %q", err, stored)
+	}
+	if err := missing[0].Accept("gh-secret\n"); err != nil || stored != "gh-secret" {
+		t.Fatalf("Accept: %v", err)
+	}
+	if missing, err = tgt.Check(shopPlan, nil); err != nil || len(missing) != 0 {
+		t.Fatalf("with the token: %+v, %v", missing, err)
+	}
+
+	stored = ""
+	if missing, err = targetOf(t, &fakeServer{}, withToken).Check(shopPlan, nil); err != nil || len(missing) != 0 {
+		t.Fatalf("installed server: %+v, %v", missing, err)
+	}
+}
+
+// A server that has its keys gets none; the install is the one command line its sudo rule allows.
+func TestTarget_InstallVersionSendsNoKeyToAServerThatHasThem(t *testing.T) {
+	server := &fakeServer{installs: []serverAnswer{{lines: []string{"updating v1.0.0 → v1.1.0", "v1.1.0", "app healthy on v1.1.0"}}}}
+	maker := &fakeDNSMaker{}
+	var logged []string
+	tgt := targetOf(t, server, func(c *selfupdate.TargetConfig) {
+		c.DNSTokenMaker = maker
+		c.LANAddress = "192.168.1.10"
+		c.Log = func(a ...any) { logged = append(logged, a[0].(string)) }
+	})
+	if err := tgt.InstallVersion(shopPlan, "v1.1.0"); err != nil {
+		t.Fatal(err)
+	}
+	if len(server.ran) != 1 || server.ran[0] != testHost+" "+typedInstall || server.inputs[0] != "LAN_ADDRESS=192.168.1.10\n" || maker.made != 0 {
+		t.Fatalf("ran %q with input %q, tokens made %d", server.ran, server.inputs, maker.made)
+	}
+	if len(logged) != 4 || logged[1] != "updating v1.0.0 → v1.1.0" {
 		t.Fatalf("logged = %q", logged)
 	}
 }
 
-// A server that answers needs nothing: Provision does not touch it.
-func TestTarget_ProvisionLeavesAHealthyServerAlone(t *testing.T) {
-	tgt, _ := selfupdate.NewTarget(selfupdate.TargetConfig{
-		RootDir:   appWithServerMain(t),
-		Probe:     func(string) (int, error) { return http.StatusOK, nil },
-		Repo:      "acme/shop",
-		ServerSSH: "deploy@203.0.113.7",
-		RunSSH: func(string, []string, func(string)) error {
-			t.Fatal("ssh must not run against a healthy server")
-			return nil
-		},
+// A new server says which key it lacks and gets each through the command's input, never in its arguments or the log.
+func TestTarget_InstallVersionHandsANewServerItsKeys(t *testing.T) {
+	server := &fakeServer{installs: []serverAnswer{
+		exit1(selfupdate.ErrNoGitHubToken.Error()),
+		exit1(selfupdate.ErrNoDNSToken.Error()),
+		{lines: []string{"v1.1.0"}},
+	}}
+	maker := &fakeDNSMaker{}
+	var logged strings.Builder
+	tgt := targetOf(t, server, func(c *selfupdate.TargetConfig) {
+		c.GitHubToken = func() (string, error) { return "gh-secret", nil }
+		c.DNSTokenMaker = maker
+		c.Log = func(a ...any) { logged.WriteString(a[0].(string) + "\n") }
 	})
-	if err := tgt.Provision(shopPlan, nil); err != nil {
+	if err := tgt.InstallVersion(shopPlan, "v1.1.0"); err != nil {
 		t.Fatal(err)
+	}
+	if server.inputs[2] != "GITHUB_TOKEN=gh-secret\nDNS_TOKEN=dns-secret\n" || maker.made != 1 {
+		t.Fatalf("inputs %q, tokens made %d", server.inputs, maker.made)
+	}
+	if shown := strings.Join(server.ran, "\n") + logged.String(); strings.Contains(shown, "-secret") {
+		t.Fatalf("a key is visible: %s", shown)
+	}
+}
+
+// «Installed» is said only of the version the server confirms.
+func TestTarget_InstallVersionTellsWhyItIsNotInstalled(t *testing.T) {
+	cases := []struct {
+		name   string
+		answer serverAnswer
+		want   error
+		says   string
+	}{
+		{"taken back", exit1("updating v1.0.0 → v1.1.0", selfupdate.ErrUnhealthy.Error()), selfupdate.ErrNotInstalled, "did not become healthy"},
+		{"another version", serverAnswer{lines: []string{"v1.0.0"}}, selfupdate.ErrNotInstalled, "it runs v1.0.0"},
+		{"no sudo rule", exit1("sudo: a password is required"), selfupdate.ErrNoInstallRule, "ssh -t " + testHost + " sudo /usr/local/bin/selfupdate install acme/shop"},
+		{"no GitHub token anywhere", exit1(selfupdate.ErrNoGitHubToken.Error()), selfupdate.ErrNoGitHubToken, "DEPLOY"},
+	}
+	for _, c := range cases {
+		err := targetOf(t, &fakeServer{installs: []serverAnswer{c.answer}}, nil).InstallVersion(shopPlan, "v1.1.0")
+		if !errors.Is(err, c.want) || !strings.Contains(err.Error(), c.says) {
+			t.Errorf("%s: err = %v, want %v saying %q", c.name, err, c.want, c.says)
+		}
+	}
+}
+
+func TestGitHub_CheckServerToken(t *testing.T) {
+	cases := []struct {
+		scopes string
+		status int
+		want   error
+	}{
+		{"read:packages, repo", http.StatusOK, nil},
+		{"repo, write:packages", http.StatusOK, nil},
+		{"repo", http.StatusOK, selfupdate.ErrGitHubToken},
+		{"", http.StatusOK, selfupdate.ErrGitHubToken}, // fine-grained: the image registry refuses it
+		{"read:packages", http.StatusNotFound, selfupdate.ErrGitHubToken},
+		{"repo, read:packages", http.StatusBadGateway, selfupdate.ErrGitHubStatus},
+	}
+	for _, c := range cases {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("X-OAuth-Scopes", c.scopes)
+			w.WriteHeader(c.status)
+		}))
+		err := selfupdate.GitHub{Repo: "acme/shop", Token: "t", API: srv.URL}.CheckServerToken()
+		srv.Close()
+		if !errors.Is(err, c.want) {
+			t.Errorf("scopes %q, status %d: %v, want %v", c.scopes, c.status, err, c.want)
+		}
 	}
 }

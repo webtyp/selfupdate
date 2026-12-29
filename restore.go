@@ -16,6 +16,17 @@ func (a Applier) Restore(s State, file string) error {
 	if err != nil {
 		return err
 	}
+	unlock, err := lockFile(filepath.Join(a.Dir, fileApplyLock))
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	// Whoever held the lock may have switched the app: the database must fit the version that runs now.
+	if now, err := LoadState(a.statePath()); err != nil {
+		return err
+	} else if now.Version != "" {
+		s = now
+	}
 	backupPath, err := a.backupFile(s.Version)
 	if err != nil {
 		return err

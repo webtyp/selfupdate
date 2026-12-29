@@ -16,23 +16,23 @@ import (
 )
 
 type fakeEngine struct {
-	calls           []string
-	loadedSQL       []string
-	backupErr       error
-	pullErr         error
-	migrateErr      error
-	switchErrFor    string
-	switchErr       error
-	stopErr         error
-	recreateErr     error
-	loadSQLFailOn   int // 1-based call index to fail; 0 = never
-	loadSQLErr      error
-	loadSQLCalls    int
-	healthy         bool
-	dbUnhealthy     bool
-	dbHealthyAfter  int
-	dbHealthCalls   int
-	logs            map[string]string
+	calls          []string
+	loadedSQL      []string
+	backupErr      error
+	pullErr        error
+	migrateErr     error
+	switchErrFor   string
+	switchErr      error
+	stopErr        error
+	recreateErr    error
+	loadSQLFailOn  int // 1-based call index to fail; 0 = never
+	loadSQLErr     error
+	loadSQLCalls   int
+	healthy        bool
+	dbUnhealthy    bool
+	dbHealthyAfter int
+	dbHealthCalls  int
+	logs           map[string]string
 }
 
 func (e *fakeEngine) Backup(w io.Writer) error {
@@ -478,14 +478,42 @@ func TestApply_KeepsLastBackups(t *testing.T) {
 	u := defaultUpdate()
 	s := defaultState()
 
-	_, _ = applier.Apply(s, u)
-	clk.Sleep(time.Hour)
-	_, _ = applier.Apply(s, u)
-	clk.Sleep(time.Hour)
-	_, _ = applier.Apply(s, u)
+	for _, version := range []string{"v1.2.0", "v1.3.0", "v1.4.0"} {
+		u.Manifest.Version = version
+		var err error
+		if s, err = applier.Apply(s, u); err != nil {
+			t.Fatal(err)
+		}
+		clk.Sleep(time.Hour)
+	}
 
 	backups, _ := os.ReadDir(filepath.Join(dir, selfupdate.DirBackups))
 	if len(backups) != 2 {
 		t.Errorf("expected 2 backups, got %d", len(backups))
+	}
+}
+
+// The supervisor may hold a state read before `selfupdate install` switched the app: it must not switch it again, nor
+// take it back to an older version.
+func TestApply_LeavesAloneAnAppSomeoneElseSwitched(t *testing.T) {
+	dir := t.TempDir()
+	eng := &fakeEngine{healthy: true}
+	applier := selfupdate.Applier{Engine: eng, Dir: dir}
+	stale, u := defaultState(), defaultUpdate()
+
+	same := selfupdate.State{Version: u.Manifest.Version, Image: u.Manifest.Reference()}
+	if err := same.Save(filepath.Join(dir, selfupdate.FileState)); err != nil {
+		t.Fatal(err)
+	}
+	if next, err := applier.Apply(stale, u); err != nil || next.Version != same.Version || len(eng.calls) != 0 {
+		t.Fatalf("already there: %+v, %v, calls %v", next, err, eng.calls)
+	}
+
+	newer := selfupdate.State{Version: "v9.0.0", Image: u.Manifest.Reference()}
+	if err := newer.Save(filepath.Join(dir, selfupdate.FileState)); err != nil {
+		t.Fatal(err)
+	}
+	if next, err := applier.Apply(stale, u); !errors.Is(err, selfupdate.ErrBusy) || next.Version != "v9.0.0" || len(eng.calls) != 0 {
+		t.Fatalf("a newer one is there: %+v, %v, calls %v", next, err, eng.calls)
 	}
 }

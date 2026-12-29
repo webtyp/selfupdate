@@ -51,8 +51,6 @@ const (
 	healthTimeout      = 5 * time.Second
 )
 
-// ErrNoDomain: .env has no APP_DOMAIN, so the health probe cannot check the certificate.
-var ErrNoDomain = errors.New("selfupdate: .env has no APP_DOMAIN")
 
 // Command is one docker invocation the supervisor makes.
 type Command struct {
@@ -133,7 +131,7 @@ func (c Compose) Healthy() bool {
 		return c.Probe()
 	}
 	domain, err := readEnv(filepath.Join(c.Dir, FileEnv), EnvAppDomain)
-	if err != nil {
+	if err != nil || domain == "" { // without the name the certificate cannot be checked
 		return false
 	}
 	target, err := c.HealthURL()
@@ -266,5 +264,5 @@ func readEnv(path, key string) (string, error) {
 			return v, nil
 		}
 	}
-	return "", ErrNoDomain
+	return "", nil
 }

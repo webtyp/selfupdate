@@ -22,7 +22,9 @@ For the ecosystem-wide design rationale behind self-hosted deployments, see [SEL
 
 | File | Single Responsibility | Related Diagram |
 |---|---|---|
-| `target.go` | Declares `selfupdate.Server` (`deploy.TargetID`) used in an app's `config/deploy.go`. | — |
+| `target.go`, `target_install.go` | `selfupdate.Server` (`deploy.TargetID`) used in an app's `config/deploy.go`: `Check` asks the server over SSH what it lacks, `InstallVersion` installs a published version there. | — |
+| `install_input.go` | `InstallInput`: the keys DEPLOY hands to `install` through its standard input. | — |
+| `lock_unix.go` | The lock on `/opt/<app>/apply.lock` that keeps `install`, the supervisor and a restore from switching the app at once. | — |
 | `layout.go` | Defines the canonical directory paths (`/opt/<app>`), file names, service names, ports, UIDs, and environment keys shared with [`webtyp/deploy`](https://github.com/webtyp/deploy) and [`webtyp/gorelease`](https://github.com/webtyp/gorelease). | — |
 | `composefile.go` | Validates `App{Name, Domain, Repo}` and renders the canonical `compose.yaml` template. | [diagrams/COMPOSE_FILE.md](diagrams/COMPOSE_FILE.md) |
 | `github.go` | Implements the `Releases` interface over the GitHub REST API (`Latest()` and `Download()`). | [diagrams/CHECK_FLOW.md](diagrams/CHECK_FLOW.md) |
@@ -59,7 +61,7 @@ The canonical `compose.yaml` (see golden output in [tests/testdata/compose.golde
 | `db` | `postgres:17` (`DBImage`) | Internal network only (no host port); health check via `pg_isready` | Stores application data in the `db_data` volume; runs `secrets/initdb.sql` on first boot to create `<db>_app`. |
 | `migrate` | `${APP_IMAGE}` (profile `migrate`) | Internal network; waits for `db` healthy | One-off service (`entrypoint: ["/app/migrate"]`) invoked only by the supervisor using `database_owner_url`. |
 | `app` | `${APP_IMAGE}` | Publishes `${LAN_ADDRESS}:443:8443` (office door); exposes `8444` internally (internet door) | Runs `/app/server` with the rows-only `database_url` secret, `FILES_LOCATION=/app/files` (`files` volume), and stores TLS certificates in the `certs` volume. |
-| `cloudflared` | `cloudflare/cloudflared:2026.9.3` (`TunnelImage`) | Internal network; reaches `https://app:8444` | Connects outbound to Cloudflare using `tunnel_token` with `--no-autoupdate`. |
+| `cloudflared` | `cloudflare/cloudflared:2026.9.3` (`TunnelImage`) | Internal network; reaches `https://app:8444` | Only with a tunnel token (compose profile `tunnel`). Connects outbound to Cloudflare using `tunnel_token` with `--no-autoupdate`. |
 | `selfupdate` | `${SUPERVISOR_IMAGE}` | Internal network (`http://selfupdate:8080`); mounts `/var/run/docker.sock`, `/opt/<app>:/opt/<app>`, and `/opt/<app>/docker:/opt/<app>/docker:ro` (`DOCKER_CONFIG`) | Runs `selfupdate serve <owner/repo> <app>`. Mounting `/opt/<app>` at the identical path inside the container ensures relative secret and volume paths in `compose.yaml` resolve identically on the host daemon. |
 
 ---
@@ -80,10 +82,13 @@ Developers must also declare `selfupdate.NewTarget(selfupdate.TargetConfig{RootD
 ### 3.2 First-Time Server Installation — [diagram](diagrams/INSTALL_FLOW.md)
 
 When an operator runs `selfupdate install <owner/repo>` (or calls `selfupdate.Install(cfg)`):
-1. **Input validation:** Validates `Repo` (`ErrAppRepo`), decodes `PublicKey` (`ErrPublicKey`), and checks that `GitHubToken` (`ErrNoGitHubToken`), `TunnelToken` (`ErrNoTunnelToken`), and `DNSToken` (`ErrNoDNSToken`) are non-empty.
+0. **Docker** (`InstallDocker`, `docker.go`, run by the `install` command): when Docker or its compose plugin is missing, installs Debian's packages without the recommended ones (they bring `needrestart`, which restarts other services). It touches no firewall, sshd nor users. Docker sets the `FORWARD` policy to `DROP`, which would also cut the virtual machines on a network bridge of the server, so a systemd drop-in (`docker.service.d/10-webtyp-bridges.conf`) leaves an `ACCEPT` for bridged traffic before every Docker start; if that rule cannot be set, Docker does not start.
+1. **Input validation:** Validates `Repo` (`ErrAppRepo`), decodes `PublicKey` (`ErrPublicKey`), and checks that `GitHubToken` (`ErrNoGitHubToken`), and `DNSToken` (`ErrNoDNSToken`) are non-empty. An empty `TunnelToken` is an app that is not on the internet: `.env` gets no `COMPOSE_PROFILES=tunnel` and `cloudflared` is not started.
 2. **Release verification:** Calls `Checker.Check(State{})` against GitHub. If no verified release exists, returns `ErrNoRelease`. Extracts `appName` and `domain` from the verified `compose.yaml` via `ParseComposeApp`.
 3. **Directory & secret provisioning:** Creates `/opt/<app>`, `/opt/<app>/secrets`, `/opt/<app>/backups`, and `/opt/<app>/docker` (mode `0700`). Generates 32-byte random hex secrets for `db_owner_password`, `db_app_password`, and `supervisor_token` (or reuses existing files so re-running `install` never breaks an existing database volume). Writes all 9 files in `secrets/` with mode `0400` and their exact container UIDs (`0`, `999`, or `65532`), writes `docker/config.json` (mode `0600`, root) for `ghcr.io`, plus `compose.yaml` and `.env` (and `update.pub` only during the D41 migration).
 4. **Stack bring-up & health check:** Runs `Engine.Pull(ref)` with `DOCKER_CONFIG=/opt/<app>/docker`, starts PostgreSQL (`docker compose up -d db`), waits for `db` to report `healthy` (up to 60s), runs schema migrations (`Engine.Migrate(ref)`), starts all services (`docker compose up -d`), and polls `https://<LAN_ADDRESS>:443/health` (`Compose{FromHost: true}`) verifying `ServerName=APP_DOMAIN`. Prints one line per stage to `stderr` (and the last 30 lines of the failing service's logs on error). Once healthy, writes `/opt/<app>/state.json` and prints the installed version.
+
+**Repeating `install`** (what DEPLOY and `gopush` do with each version) on an app that already runs (`state.json` names a version) never uses step 4: it refreshes the secrets and `.env`, starts `db` and runs `Applier.Apply` ([3.6](diagrams/APPLY_FLOW.md)), so the database is copied first and a version that does not answer is taken back. A version that already failed on this server is refused (`ErrFailedBefore`); the running one is not migrated again. `LAN_ADDRESS` is kept unless a new one is given.
 
 ### 3.3 Booting the Supervisor Daemon — [diagram](diagrams/SERVE_FLOW.md)
 

@@ -136,7 +136,7 @@ func ProvisionHost(cfg HostConfig) error {
 		}
 	}
 	if err := runCmdEnv(aptEnv, "apt-get", "install", "-y", "-qq",
-		"curl", "ca-certificates", "sudo", "unattended-upgrades", "nftables", "docker.io"); err != nil {
+		"curl", "ca-certificates", "sudo", "unattended-upgrades", "nftables"); err != nil {
 		return fmt.Errorf("apt-get install: %w", err)
 	}
 	autoUpgrades := "APT::Periodic::Update-Package-Lists \"1\";\nAPT::Periodic::Unattended-Upgrade \"1\";\n"
@@ -215,7 +215,9 @@ func ProvisionHost(cfg HostConfig) error {
 
 	// 6. Docker, shared webtyp-edge network, and /opt/host (D6, D9)
 	step("configuring Docker and /opt/host")
-	_ = runCmdEnv(nil, "systemctl", "enable", "--now", "--quiet", "docker")
+	if err := InstallDocker(logOut); err != nil {
+		return err
+	}
 	if exec.Command("docker", "network", "inspect", EdgeNetwork).Run() != nil {
 		if err := runCmdEnv(nil, "docker", "network", "create", EdgeNetwork); err != nil {
 			return fmt.Errorf("docker network create %s: %w", EdgeNetwork, err)

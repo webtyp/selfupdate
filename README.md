@@ -20,10 +20,10 @@
    - Setup the target using `selfupdate.NewTarget(selfupdate.TargetConfig{RootDir: "."})` to validate the environment and deployment configuration.
    - Declare `CI: gorelease.Actions` and publish at least one Release: `gopush` pushes the tag and the app's release workflow builds and signs it (no key on your machine).
 2. **On the target Linux server:**
-   - Root access (`sudo`) and [Docker Compose v2](https://docs.docker.com/compose/install/) (`docker compose version`).
-   - Three tokens ready (defined in [install.go](install.go) and [layout.go](layout.go)):
-     - `GITHUB_TOKEN`: read-only [GitHub personal access token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) for Releases and Packages.
-     - `TUNNEL_TOKEN`: [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) connector token routing your domain to `https://app:8444`.
+   - Root access (`sudo`). On Debian, `install` puts [Docker Compose v2](https://docs.docker.com/compose/) itself when it is missing.
+   - The keys below. DEPLOY hands over the GitHub and DNS ones; `install` asks for all of them when a person runs it at a terminal:
+     - `GITHUB_TOKEN`: classic [GitHub personal access token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) with `repo` and `read:packages` (GitHub's image registry accepts no fine-grained one).
+     - `TUNNEL_TOKEN` (optional; empty = the app is reached from the local network only; an app on the internet needs the three keys typed at the terminal the first time): [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) connector token routing your domain to `https://app:8444`.
      - `DNS_TOKEN`: [Cloudflare API token](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/) (`Zone.DNS:Edit`) for TLS certificate renewal.
 
 ---
@@ -49,23 +49,25 @@ Usage:
 
 ### Step 2: Provision the application (`selfupdate install`)
 
-Run `selfupdate install <owner/repo>` as `root` ([install flow](docs/diagrams/INSTALL_FLOW.md)). Pass the public key and tokens via environment variables (or let it prompt interactively):
+Everything after this command is done by DEPLOY (or `gopush`) from the developer's machine. The administrator runs it **once**, only to allow that ([install flow](docs/diagrams/INSTALL_FLOW.md)):
 
 ```bash
-sudo PUBLIC_KEY="MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE..." \
-     GITHUB_TOKEN="ghp_exampleReadOnlyToken" \
-     TUNNEL_TOKEN="eyJhIjoi..." \
-     DNS_TOKEN="cf_dns_token_example" \
-     selfupdate install acme/shop
+# On the developer's machine. -t gives sudo a terminal to ask the administrator password.
+# Press Enter at each question: DEPLOY sends the keys later.
+ssh -t deploy@203.0.113.7 sudo /usr/local/bin/selfupdate install acme/shop
 ```
 
-`selfupdate install` ([install.go](install.go)) verifies the latest Release, creates `/opt/shop` ([on-disk layout](docs/ARCHITECTURE.md#22-server-directory-layout-optapp)), writes `/opt/shop/secrets/*` with container UID ownership ([secret contract](docs/ARCHITECTURE.md#43-secret-file-ownership-contract)) and `/opt/shop/docker/config.json` for authenticated `ghcr.io` pulls, waits for `db` healthy, runs migrations, starts all 5 services (`db`, `migrate`, `app`, `cloudflared`, `selfupdate`), waits for `https://<LAN_ADDRESS>:443/health`, logs each stage to `stderr` (with the last 30 log lines of the failing service on error), and prints the installed version to `stdout`. Re-running `selfupdate install` reuses existing `secrets/*` files (and, during the D41 migration, an existing `update.pub`) and prompts only for missing values (tokens are read without echo on a terminal):
+Expected result: the line `sudo rule /etc/sudoers.d/selfupdate-acme-shop: deploy may run … without a password, nothing else`, and then `github token is required`, because no key was typed. Now press **Deploy** in webtyp's DEPLOY tab, or run `gopush`.
+
+`selfupdate install` ([install.go](install.go)) verifies the latest Release, creates `/opt/shop` ([on-disk layout](docs/ARCHITECTURE.md#22-server-directory-layout-optapp)), writes `/opt/shop/secrets/*` with container UID ownership ([secret contract](docs/ARCHITECTURE.md#43-secret-file-ownership-contract)) and `/opt/shop/docker/config.json` for authenticated `ghcr.io` pulls, waits for `db` healthy, runs migrations, starts all 5 services (`db`, `migrate`, `app`, `cloudflared`, `selfupdate`), waits for `https://<LAN_ADDRESS>:443/health`, logs each stage to `stderr` (with the last 30 log lines of the failing service on error), and prints the installed version to `stdout`. Re-running it with a newer release does what the supervisor does ([apply flow](docs/diagrams/APPLY_FLOW.md)): it copies the database first and goes back to the running version when the new one does not answer; `secrets/*` and `LAN_ADDRESS` are kept:
 
 ```text
 v1.0.0
 ```
 
-**After the first install, nobody types `sudo` again (D39).** Run under `sudo`, `install` leaves one line in `/etc/sudoers.d/selfupdate-<app>` ([installrule.go](installrule.go), checked with `visudo -cf`): the user who ran it may repeat **exactly** `/usr/local/bin/selfupdate install <owner/repo>` without a password, and nothing else (no other repo, subcommand or program). From then on DEPLOY (button and MCP, [target.go](target.go)) installs or updates the server itself when it does not answer: it reads the SSH destination from `SERVER_SSH` in the project's `.env` (configuration, not a secret; DEPLOY asks for it once), runs `ssh <SERVER_SSH> sudo -n /usr/local/bin/selfupdate install <owner/repo>` with your own SSH key and shows every line. Without the rule, it answers with the single command to run once: `ssh -t <SERVER_SSH> sudo /usr/local/bin/selfupdate install <owner/repo>`.
+**Nobody types `sudo` again (D39).** The rule ([installrule.go](installrule.go), checked with `visudo -cf`) lets that user repeat **exactly** `/usr/local/bin/selfupdate install <owner/repo>` without a password, and nothing else (no other repo, subcommand or program). DEPLOY and `gopush` ([target_install.go](target_install.go)) wait until GitHub published the version and run that command with your own SSH key. They read the SSH destination from `SERVER_SSH` in the project's `.env` (DEPLOY asks for it once) and, if present, `LAN_ADDRESS`, the server's address the app is published on (without it a new server answers only to itself, `127.0.0.1`). Both are configuration, not secrets.
+
+**The keys travel through the SSH command's standard input** ([install_input.go](install_input.go)), never as arguments, files or logs, and only when the server says it lacks one. The GitHub token is typed once in DEPLOY (GitHub has no way to create it from a program); the Cloudflare DNS token is created by the framework ([`goflare.DNSToken`](https://github.com/webtyp/goflare/blob/main/docs/ARCHITECTURE.md)).
 
 **`selfupdate` updates itself (D40).** Before installing an app, `install` checks its own latest signed release (`webtyp/selfupdate`), verifies it (`update.InstallRelease`: Sigstore signature of the release workflow, then `checksums.txt`), replaces `/usr/local/bin/selfupdate` and runs again with the same arguments ([selfupgrade.go](selfupgrade.go)); it never installs a lower version, and refuses when the binary or its folder can be written by anyone but root (`ErrBinaryWritable`). The root operations live in code (`RootCommands`), so a new one reaches the server's sudoers file with the next update: the binary is installed by hand once, never again.
 

@@ -75,8 +75,7 @@ func TestInstall_ValidationErrors(t *testing.T) {
 		{selfupdate.InstallConfig{Repo: "bad"}, selfupdate.ErrAppRepo},
 		{selfupdate.InstallConfig{Repo: "acme/shop", PublicKey: "bad"}, selfupdate.ErrPublicKey},
 		{selfupdate.InstallConfig{Repo: "acme/shop", PublicKey: b64}, selfupdate.ErrNoGitHubToken},
-		{selfupdate.InstallConfig{Repo: "acme/shop", PublicKey: b64, GitHubToken: "gh"}, selfupdate.ErrNoTunnelToken},
-		{selfupdate.InstallConfig{Repo: "acme/shop", PublicKey: b64, GitHubToken: "gh", TunnelToken: "tun"}, selfupdate.ErrNoDNSToken},
+		{selfupdate.InstallConfig{Repo: "acme/shop", PublicKey: b64, GitHubToken: "gh"}, selfupdate.ErrNoDNSToken},
 	}
 	for _, tc := range cases {
 		_, err := selfupdate.Install(tc.cfg)
