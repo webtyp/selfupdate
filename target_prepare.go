@@ -46,6 +46,12 @@ const (
 // text to translate.
 var urlTailnetRules = saysApprove + "admin/acls"
 
+// tailnetRule is the line of the Tailscale rules that lets a person of the network enter their own server as user.
+// action is "accept" for the user that can only install the app, "check" (a person approves) for the administrator.
+func tailnetRule(action, user string) string {
+	return `{"action": "` + action + `", "src": ["autogroup:member"], "dst": ["autogroup:self"], "users": ["` + user + `"]},`
+}
+
 // serverReply is what one command answered. approveURL is set as soon as Tailscale asks for a person: the
 // connection stays open behind it, waiting for the approval.
 type serverReply struct {
@@ -54,13 +60,15 @@ type serverReply struct {
 	err        error
 }
 
-func (r serverReply) says(text string) bool {
+func (r serverReply) says(text string) bool { return r.lineWith(text) != "" }
+
+func (r serverReply) lineWith(text string) string {
 	for _, l := range r.lines {
 		if strings.Contains(l, text) {
-			return true
+			return l
 		}
 	}
-	return false
+	return ""
 }
 
 func (r serverReply) last() string {
@@ -114,7 +122,9 @@ func (t *Target) ask(dest, command string) serverReply {
 }
 
 // notReached is the item for a connection that needs a person outside webtyp; nil when dest answered or refused.
-func (t *Target) notReached(dest string, reply serverReply, approveItem lang.Text) *deploy.Missing {
+// ruleAction is the tailnetRule that would let dest in.
+func (t *Target) notReached(dest string, reply serverReply, approveItem lang.Text, ruleAction string) *deploy.Missing {
+	user, _, _ := strings.Cut(dest, "@")
 	switch {
 	case reply.approveURL != "":
 		return &deploy.Missing{
@@ -125,9 +135,12 @@ func (t *Target) notReached(dest string, reply serverReply, approveItem lang.Tex
 		}
 	case reply.err != nil && reply.says(saysTailnetDeny):
 		return &deploy.Missing{
-			Item:  lang.Text("The Tailscale rules do not let this computer in"),
-			Why:   lang.Text(dest + ": " + reply.last()),
-			Steps: []lang.Text{lang.Text("Allow SSH to the server in:"), lang.Text(urlTailnetRules)},
+			Item: lang.Text("Allow this computer in the Tailscale rules"),
+			Why:  lang.Text(dest + ": " + reply.lineWith(saysTailnetDeny)),
+			Steps: []lang.Text{
+				lang.Text("Open this page:"), lang.Text(urlTailnetRules),
+				lang.Text("Add this line to its «ssh» list and save:"), lang.Text(tailnetRule(ruleAction, user)),
+			},
 			Fix:   deploy.FixManual,
 		}
 	case reply.err != nil && !reply.refused():
@@ -156,7 +169,7 @@ func (t *Target) checkPreparation() deploy.Missing {
 	}
 	dest := t.adminDestination(admin)
 	reply := t.ask(dest, "true")
-	if m := t.notReached(dest, reply, lang.Text("Approve the administrator's connection to the server")); m != nil {
+	if m := t.notReached(dest, reply, lang.Text("Approve the administrator's connection to the server"), "check"); m != nil {
 		return *m
 	}
 	if reply.refused() {

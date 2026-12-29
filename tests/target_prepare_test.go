@@ -157,7 +157,7 @@ func TestTarget_CheckSaysHowToLetThisComputerIn(t *testing.T) {
 		server *newServer
 		step   string
 	}{
-		{"rules of the tailnet", &newServer{deployEnters: exit1(`tailscale: tailnet policy does not permit you to SSH as user "deploy"`, "Permission denied (none).")}, "https://login.tailscale.com/admin/acls"},
+		{"rules of the tailnet", &newServer{deployEnters: exit1(`tailscale: tailnet policy does not permit you to SSH as user "deploy"`, "Permission denied (none).")}, `{"action": "accept", "src": ["autogroup:member"], "dst": ["autogroup:self"], "users": ["deploy"]},`},
 		{"administrator without key", &newServer{deployEnters: refused, adminEnters: exit1("boss@203.0.113.7: Permission denied (publickey).")}, "ssh-copy-id " + testAdmin},
 		{"server off", &newServer{deployEnters: exit1("ssh: connect to host 203.0.113.7 port 22: No route to host")}, "ssh " + testHost},
 	}
