@@ -29,7 +29,7 @@ func (s *newServer) run(host string, args []string, input []byte, line func(stri
 	command := strings.Join(args, " ")
 	answer := s.deployEnters
 	switch {
-	case host == testAdmin && command == "true":
+	case host == testAdmin && !strings.Contains(command, "sudo"):
 		answer = s.adminEnters
 	case host == testAdmin:
 		s.commands, s.inputs = append(s.commands, command), append(s.inputs, string(input))
@@ -67,9 +67,10 @@ func onlyMissing(t *testing.T, tgt *selfupdate.Target) deploy.Missing {
 func TestTarget_PreparesANewServerWithTheAdministratorsPassword(t *testing.T) {
 	notReady := map[string]serverAnswer{
 		"no user (Tailscale)": exit1(`tailscale: failed to look up local user "deploy" `, "deploy@203.0.113.7: Permission denied (none)."),
-		"no key (sshd)":       exit1("deploy@203.0.113.7: Permission denied (publickey)."),
-		"no program":          {lines: []string{"selfupdate-check: no program", "selfupdate-check: no sudo rule", "selfupdate-check: app not installed"}},
-		"no permission":       {lines: []string{"selfupdate-check: no sudo rule"}},
+		"no user (Tailscale, every user of the server allowed)": exit1(`tailscale: tailnet policy does not permit you to SSH as user "deploy"`, "Connection closed by 203.0.113.7 port 22"),
+		"no key (sshd)": exit1("deploy@203.0.113.7: Permission denied (publickey)."),
+		"no program":    {lines: []string{"selfupdate-check: no program", "selfupdate-check: no sudo rule", "selfupdate-check: app not installed"}},
+		"no permission": {lines: []string{"selfupdate-check: no sudo rule"}},
 	}
 	for name, answer := range notReady {
 		t.Run(name, func(t *testing.T) {
@@ -157,7 +158,7 @@ func TestTarget_CheckSaysHowToLetThisComputerIn(t *testing.T) {
 		server *newServer
 		step   string
 	}{
-		{"rules of the tailnet", &newServer{deployEnters: exit1(`tailscale: tailnet policy does not permit you to SSH as user "deploy"`, "Permission denied (none).")}, "`" + `{"action": "accept", "src": ["autogroup:member"], "dst": ["autogroup:self"], "users": ["deploy"]},` + "`"},
+		{"rules of the tailnet", &newServer{deployEnters: exit1(`tailscale: tailnet policy does not permit you to SSH as user "deploy"`, "Permission denied (none)."), adminEnters: serverAnswer{lines: []string{"selfupdate-check: user exists"}}}, "`" + `{"action": "accept", "src": ["autogroup:member"], "dst": ["autogroup:self"], "users": ["deploy"]},` + "`"},
 		{"administrator without key", &newServer{deployEnters: refused, adminEnters: exit1("boss@203.0.113.7: Permission denied (publickey).")}, "`ssh-copy-id " + testAdmin + "`"},
 		{"server off", &newServer{deployEnters: exit1("ssh: connect to host 203.0.113.7 port 22: No route to host")}, "`ssh " + testHost + "`"},
 	}
@@ -166,6 +167,22 @@ func TestTarget_CheckSaysHowToLetThisComputerIn(t *testing.T) {
 		if m.Fix != deploy.FixManual || string(m.Steps[len(m.Steps)-1]) != c.step {
 			t.Errorf("%s: %+v, want the step %q", c.name, m, c.step)
 		}
+	}
+}
+
+// Tailscale gives one answer for a user that does not exist and for one its rules leave out: the administrator is typed
+// again, with the rule to add at hand.
+func TestTarget_AnAdministratorTailscaleRefusesIsTypedAgain(t *testing.T) {
+	server := &newServer{
+		deployEnters: exit1("Permission denied (publickey)."),
+		adminEnters:  exit1(`tailscale: tailnet policy does not permit you to SSH as user "boss"`),
+	}
+	m := onlyMissing(t, server.target(t, nil))
+	if m.Fix != deploy.FixInput || m.Secret || m.Accept("boss") != nil {
+		t.Fatalf("want the administrator's user again, got %+v", m)
+	}
+	if last := string(m.Steps[len(m.Steps)-1]); !strings.Contains(last, `"action": "check"`) || !strings.Contains(last, `"boss"`) {
+		t.Fatalf("want the rule for the administrator, got %q", last)
 	}
 }
 

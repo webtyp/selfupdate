@@ -95,6 +95,7 @@
 | [TestTarget_CheckListsTheGitHubTokenAfterThePassword](../tests/target_prepare_test.go) | What comes after the password is already in the list. |
 | [TestTarget_PasswordTheServerRefuses](../tests/target_prepare_test.go) | A wrong password, a user without `sudo` and a failed installer are told apart; a password of two lines never reaches the server. |
 | [TestTarget_CheckSaysHowToLetThisComputerIn](../tests/target_prepare_test.go) | Tailscale rules, a missing SSH key and a server that is off are each a step with its link or command. |
+| [TestTarget_AnAdministratorTailscaleRefusesIsTypedAgain](../tests/target_prepare_test.go) | An administrator that Tailscale refuses is asked again, with the rule to add at hand. |
 | [TestTarget_CheckDoesNotWaitForTheApprovalOfTailscale](../tests/target_prepare_test.go) | A connection held for approval is reported at once with its link. |
 | [TestTarget_CheckAsksForTheGitHubTokenOnlyForANewServer](../tests/server_ssh_test.go) | A new server needs a GitHub token that can download the app; one that runs it keeps its own. |
 | [TestTarget_InstallVersionSendsNoKeyToAServerThatHasThem](../tests/server_ssh_test.go) | `InstallVersion` runs exactly the command line the sudo rule allows, sends no key and makes none. |

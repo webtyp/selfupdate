@@ -48,6 +48,7 @@ const (
 	lineNoProgram = "selfupdate-check: no program"
 	lineNoRule    = "selfupdate-check: no sudo rule"
 	lineNoApp     = "selfupdate-check: app not installed"
+	lineHasUser   = "selfupdate-check: user exists"
 )
 
 // TargetConfig configures Target.

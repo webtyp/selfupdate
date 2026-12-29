@@ -42,11 +42,11 @@ func (t *Target) checkServer(p deploy.Plan) ([]deploy.Missing, error) {
 	}
 
 	reply := t.ask(host, serverCheck(p.Name, t.cfg.Repo))
-	if m := t.notReached(host, reply, lang.Text("Approve this computer's connection to the server"), "accept"); m != nil {
+	if m := t.notReached(host, reply, lang.Text("Approve this computer's connection to the server")); m != nil {
 		return []deploy.Missing{*m}, nil
 	}
 	if reply.refused() || reply.says(lineNoProgram) || reply.says(lineNoRule) {
-		missing := []deploy.Missing{t.checkPreparation()}
+		missing := []deploy.Missing{t.checkPreparation(host, reply.lineWith(saysTailnetDeny))}
 		if !reply.refused() && !reply.says(lineNoApp) {
 			return missing, nil
 		}

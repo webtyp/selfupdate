@@ -28,7 +28,9 @@ var (
 	ErrNotPrepared = errors.New("selfupdate: the server could not be prepared")
 )
 
-// What the server, or Tailscale in front of it, says when it does not let a connection in.
+// What the server, or Tailscale in front of it, says when it does not let a connection in. saysTailnetDeny has two
+// causes and Tailscale does not tell them apart, so that nobody can find out which users exist: its rules leave the user
+// out, or they let every user of the server in and this one does not exist yet.
 const (
 	saysApprove     = "https://login.tailscale.com/" // the page where a person approves the connection
 	saysTailnetDeny = "tailnet policy does not permit"
@@ -78,8 +80,11 @@ func (r serverReply) last() string {
 	return r.lines[len(r.lines)-1]
 }
 
-// refused reports that the server is there but this user cannot enter: it does not exist or has no key.
-func (r serverReply) refused() bool { return r.err != nil && (r.says(saysNoUser) || r.says(saysNoKey)) }
+// refused reports that the server is there but this user cannot enter: it does not exist, has no key or the Tailscale
+// rules leave it out.
+func (r serverReply) refused() bool {
+	return r.err != nil && (r.says(saysNoUser) || r.says(saysNoKey) || r.says(saysTailnetDeny))
+}
 
 // ask runs command on dest and returns its answer, or at once when Tailscale asks a person to approve.
 func (t *Target) ask(dest, command string) serverReply {
@@ -125,9 +130,7 @@ func (t *Target) ask(dest, command string) serverReply {
 func toCopy(text string) lang.Text { return lang.Text("`" + text + "`") }
 
 // notReached is the item for a connection that needs a person outside webtyp; nil when dest answered or refused.
-// ruleAction is the tailnetRule that would let dest in.
-func (t *Target) notReached(dest string, reply serverReply, approveItem lang.Text, ruleAction string) *deploy.Missing {
-	user, _, _ := strings.Cut(dest, "@")
+func (t *Target) notReached(dest string, reply serverReply, approveItem lang.Text) *deploy.Missing {
 	switch {
 	case reply.approveURL != "":
 		return &deploy.Missing{
@@ -135,18 +138,6 @@ func (t *Target) notReached(dest string, reply serverReply, approveItem lang.Tex
 			Why:   lang.Text("Tailscale, the private network of the server, asks for it from time to time"),
 			Steps: []lang.Text{lang.Text("Open this link and approve the connection:"), lang.Text(reply.approveURL)},
 			Fix:   deploy.FixManual,
-		}
-	case reply.err != nil && reply.says(saysTailnetDeny):
-		return &deploy.Missing{
-			Item: lang.Text("Allow this computer in the Tailscale rules"),
-			Why:  lang.Text(dest + ": " + reply.lineWith(saysTailnetDeny)),
-			Steps: []lang.Text{
-				lang.Text("Open this page:"), lang.Text(urlTailnetRules),
-				lang.Text("In the menu on the left, under «Access controls», open «JSON editor»"),
-				lang.Text("Look for the `\"ssh\"` list in that text"),
-				lang.Text("Paste this line inside the list, as its first one, without deleting the others, and save:"), toCopy(tailnetRule(ruleAction, user)),
-			},
-			Fix: deploy.FixManual,
 		}
 	case reply.err != nil && !reply.refused():
 		return &deploy.Missing{
@@ -159,9 +150,21 @@ func (t *Target) notReached(dest string, reply serverReply, approveItem lang.Tex
 	return nil
 }
 
-// checkPreparation reports the next thing needed to prepare the server: who administers it, a way in for that
-// person, and their password, whose Accept does the work.
-func (t *Target) checkPreparation() deploy.Missing {
+// tailnetRuleSteps are how to add the rule that lets user in.
+func tailnetRuleSteps(action, user string) []lang.Text {
+	return []lang.Text{
+		lang.Text("Open this page:"), lang.Text(urlTailnetRules),
+		lang.Text("In the menu on the left, under «Access controls», open «JSON editor»"),
+		lang.Text("Look for the `\"ssh\"` list in that text"),
+		lang.Text("Paste this line inside the list, as its first one, without deleting the others, and save:"), toCopy(tailnetRule(action, user)),
+	}
+}
+
+// checkPreparation reports the next thing needed to prepare the server for dest: who administers it, a way in for that
+// person, and their password, whose Accept does the work. denied is what Tailscale said when it refused dest, "" when
+// it did not: a user that exists and is refused lacks a rule, not a preparation.
+func (t *Target) checkPreparation(dest, denied string) deploy.Missing {
+	user, _, _ := strings.Cut(dest, "@")
 	admin := t.serverAdmin()
 	if admin == "" {
 		return deploy.Missing{
@@ -172,16 +175,36 @@ func (t *Target) checkPreparation() deploy.Missing {
 			Accept: t.acceptServerAdmin,
 		}
 	}
-	dest := t.adminDestination(admin)
-	reply := t.ask(dest, "true")
-	if m := t.notReached(dest, reply, lang.Text("Approve the administrator's connection to the server"), "check"); m != nil {
+	adminDest := t.adminDestination(admin)
+	reply := t.ask(adminDest, "if id "+user+" >/dev/null 2>&1; then echo '"+lineHasUser+"'; fi")
+	if m := t.notReached(adminDest, reply, lang.Text("Approve the administrator's connection to the server")); m != nil {
 		return *m
+	}
+	if reply.says(saysTailnetDeny) {
+		return deploy.Missing{
+			Item: lang.Text("Administrator's user on the server"),
+			Why:  lang.Text(adminDest + ": " + reply.lineWith(saysTailnetDeny)),
+			Steps: append([]lang.Text{
+				lang.Text("If that user does not exist on the server, type the right one"),
+				lang.Text("If it exists, the Tailscale rules leave it out: add the rule below and type it again"),
+			}, tailnetRuleSteps("check", admin)...),
+			Fix:    deploy.FixInput,
+			Accept: t.acceptServerAdmin,
+		}
 	}
 	if reply.refused() {
 		return deploy.Missing{
 			Item:  lang.Text("The server does not know this computer's SSH key"),
-			Why:   lang.Text(dest + ": " + reply.last()),
-			Steps: []lang.Text{lang.Text("Run in a terminal:"), toCopy("ssh-copy-id " + dest)},
+			Why:   lang.Text(adminDest + ": " + reply.last()),
+			Steps: []lang.Text{lang.Text("Run in a terminal:"), toCopy("ssh-copy-id " + adminDest)},
+			Fix:   deploy.FixManual,
+		}
+	}
+	if denied != "" && reply.says(lineHasUser) {
+		return deploy.Missing{
+			Item:  lang.Text("Allow this computer in the Tailscale rules"),
+			Why:   lang.Text(dest + ": " + denied),
+			Steps: tailnetRuleSteps("accept", user),
 			Fix:   deploy.FixManual,
 		}
 	}
