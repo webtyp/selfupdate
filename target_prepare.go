@@ -121,6 +121,9 @@ func (t *Target) ask(dest, command string) serverReply {
 	}
 }
 
+// toCopy is a step that a person copies exactly as it is (deploy.Missing.Steps).
+func toCopy(text string) lang.Text { return lang.Text("`" + text + "`") }
+
 // notReached is the item for a connection that needs a person outside webtyp; nil when dest answered or refused.
 // ruleAction is the tailnetRule that would let dest in.
 func (t *Target) notReached(dest string, reply serverReply, approveItem lang.Text, ruleAction string) *deploy.Missing {
@@ -139,7 +142,7 @@ func (t *Target) notReached(dest string, reply serverReply, approveItem lang.Tex
 			Why:  lang.Text(dest + ": " + reply.lineWith(saysTailnetDeny)),
 			Steps: []lang.Text{
 				lang.Text("Open this page:"), lang.Text(urlTailnetRules),
-				lang.Text("Add this line to its «ssh» list and save:"), lang.Text(tailnetRule(ruleAction, user)),
+				lang.Text("Add this line to its «ssh» list and save:"), toCopy(tailnetRule(ruleAction, user)),
 			},
 			Fix: deploy.FixManual,
 		}
@@ -147,7 +150,7 @@ func (t *Target) notReached(dest string, reply serverReply, approveItem lang.Tex
 		return &deploy.Missing{
 			Item:  lang.Text("Server not reachable over SSH"),
 			Why:   lang.Text(fmt.Sprintf("%s: %v: %s", dest, reply.err, reply.last())),
-			Steps: []lang.Text{lang.Text("Check that the server is on and that this command enters without a password:"), lang.Text("ssh " + dest)},
+			Steps: []lang.Text{lang.Text("Check that the server is on and that this command enters without a password:"), toCopy("ssh " + dest)},
 			Fix:   deploy.FixManual,
 		}
 	}
@@ -176,7 +179,7 @@ func (t *Target) checkPreparation() deploy.Missing {
 		return deploy.Missing{
 			Item:  lang.Text("The server does not know this computer's SSH key"),
 			Why:   lang.Text(dest + ": " + reply.last()),
-			Steps: []lang.Text{lang.Text("Run in a terminal:"), lang.Text("ssh-copy-id " + dest)},
+			Steps: []lang.Text{lang.Text("Run in a terminal:"), toCopy("ssh-copy-id " + dest)},
 			Fix:   deploy.FixManual,
 		}
 	}

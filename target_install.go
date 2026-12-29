@@ -36,7 +36,7 @@ func (t *Target) checkServer(p deploy.Plan) ([]deploy.Missing, error) {
 		return []deploy.Missing{{
 			Item:  lang.Text("GitHub repository of the project"),
 			Why:   lang.Text("The server downloads each version from it"),
-			Steps: []lang.Text{lang.Text("Publish the project on GitHub:"), lang.Text(commandAddRemote)},
+			Steps: []lang.Text{lang.Text("Publish the project on GitHub:"), toCopy(commandAddRemote)},
 			Fix:   deploy.FixManual,
 		}}, nil
 	}
