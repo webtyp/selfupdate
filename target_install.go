@@ -12,6 +12,9 @@ import (
 // commandAddRemote creates the GitHub repository of a project that has none. A variable: a command is not translated.
 var commandAddRemote = "gonew add-remote <path> --owner <owner>"
 
+// urlNewGitHubToken opens the form of a new token with its permissions chosen; the description goes at the end.
+var urlNewGitHubToken = "https://github.com/settings/tokens/new?scopes=repo,read:packages&description="
+
 // serverCheck is the shell line Check runs on the server without root: it changes nothing and prints what is missing.
 func serverCheck(app, repo string) string {
 	return "test -x " + BinPath + " || echo '" + lineNoProgram + "'; " +
@@ -78,7 +81,7 @@ func (t *Target) checkFirstInstall(p deploy.Plan) ([]deploy.Missing, error) {
 			Item: lang.Text("GitHub token for the server"),
 			Why:  lang.Text("The server downloads each version of the app with it. Kept in your keyring; the server gets a copy."),
 			Steps: []lang.Text{
-				lang.Text("Open https://github.com/settings/tokens/new?scopes=repo,read:packages&description=" + p.Name + "-server"),
+				lang.Text("Open this page:"), lang.Text(urlNewGitHubToken + p.Name + "-server"),
 				lang.Text("Create the token (classic: GitHub's image registry accepts no other kind) and paste it here"),
 			},
 			Fix:    deploy.FixInput,
