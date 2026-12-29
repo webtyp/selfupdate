@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -30,10 +31,13 @@ const (
 	fileSSHDHardened = "/etc/ssh/sshd_config.d/10-webtyp.conf"
 	fileNFTablesConf = "/etc/nftables.conf"
 	hostRuleName     = "host"
+
+	dirSSH             = ".ssh"
+	fileAuthorizedKeys = "authorized_keys"
 )
 
-// ErrNotRoot is returned when ProvisionHost is called without root privileges.
-var ErrNotRoot = errors.New("selfupdate: host provisioning must run as root")
+// ErrNotRoot is returned when ProvisionHost or AllowInstall is called without root privileges.
+var ErrNotRoot = errors.New("selfupdate: it must run as root")
 
 // HostConfig configures idempotent Debian 13 host provisioning (D1, D3, D5, D6, D9).
 type HostConfig struct {
@@ -251,58 +255,87 @@ func ProvisionHost(cfg HostConfig) error {
 	return nil
 }
 
-func ensureUser(name string, inSudo bool) error {
-	if _, err := user.Lookup(name); err != nil {
+// adminGroups are the groups whose members can become root: with sudo, or through Docker or a virtual machine.
+var adminGroups = []string{"sudo", "docker", "libvirt", "lxd", "incus-admin"}
+
+func userExists(name string) bool {
+	_, err := user.Lookup(name)
+	return err == nil
+}
+
+func ensureUser(name string, admin bool) error {
+	if !userExists(name) {
 		if err := runCmdEnv(nil, "adduser", "--disabled-password", "--gecos", "", name); err != nil {
 			return fmt.Errorf("adduser %s: %w", name, err)
 		}
 	}
-	if inSudo {
+	if admin {
 		if err := runCmdEnv(nil, "usermod", "-aG", "sudo", name); err != nil {
 			return fmt.Errorf("usermod sudo %s: %w", name, err)
 		}
 	} else {
-		// Ensure deploy is NOT in sudo group (D5)
-		out, _ := exec.Command("id", "-nG", name).Output()
+		out, err := exec.Command("id", "-nG", name).Output()
+		if err != nil {
+			return fmt.Errorf("groups of %s: %w", name, err)
+		}
 		for _, g := range strings.Fields(string(out)) {
-			if g == "sudo" {
-				if err := runCmdEnv(nil, "gpasswd", "-d", name, "sudo"); err != nil {
-					return fmt.Errorf("remove %s from sudo: %w", name, err)
+			if slices.Contains(adminGroups, g) {
+				if err := runCmdEnv(nil, "gpasswd", "-d", name, g); err != nil {
+					return fmt.Errorf("remove %s from %s: %w", name, g, err)
 				}
 			}
 		}
 	}
-	return copyRootSSHKey(name)
+	return copySSHKeys(rootUser, name)
 }
 
-func copyRootSSHKey(username string) error {
-	rootKeys := "/root/.ssh/authorized_keys"
-	data, err := os.ReadFile(rootKeys)
-	if err != nil || len(bytes.TrimSpace(data)) == 0 {
-		return nil
-	}
-	u, err := user.Lookup(username)
+// copySSHKeys gives to the SSH keys that enter as from, unless to already has its own. It runs as root inside a
+// folder that belongs to to, so every path is opened through os.Root: a link left there cannot lead outside of it.
+func copySSHKeys(from, to string) error {
+	source, err := user.Lookup(from)
 	if err != nil {
 		return err
 	}
-	uid, _ := strconv.Atoi(u.Uid)
-	gid, _ := strconv.Atoi(u.Gid)
-	sshDir := filepath.Join(u.HomeDir, ".ssh")
-	if err := os.MkdirAll(sshDir, 0o700); err != nil {
+	data, err := os.ReadFile(filepath.Join(source.HomeDir, dirSSH, fileAuthorizedKeys))
+	if err != nil || len(bytes.TrimSpace(data)) == 0 {
+		return nil // no key enters as from: nothing to give
+	}
+	u, err := user.Lookup(to)
+	if err != nil {
 		return err
 	}
-	_ = os.Chown(sshDir, uid, gid)
-	_ = os.Chmod(sshDir, 0o700)
-
-	dst := filepath.Join(sshDir, "authorized_keys")
-	if _, err := os.Stat(dst); err == nil {
-		return nil // preserve existing authorized_keys on re-runs
-	}
-	if err := os.WriteFile(dst, data, 0o600); err != nil {
+	uid, err := strconv.Atoi(u.Uid)
+	if err != nil {
 		return err
 	}
-	_ = os.Chown(dst, uid, gid)
-	return os.Chmod(dst, 0o600)
+	gid, err := strconv.Atoi(u.Gid)
+	if err != nil {
+		return err
+	}
+	home, err := os.OpenRoot(u.HomeDir)
+	if err != nil {
+		return err
+	}
+	defer home.Close()
+	if err := home.Mkdir(dirSSH, 0o700); err == nil {
+		if err := home.Lchown(dirSSH, uid, gid); err != nil {
+			return err
+		}
+	} else if !errors.Is(err, os.ErrExist) {
+		return err
+	}
+	keys, err := home.OpenFile(filepath.Join(dirSSH, fileAuthorizedKeys), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if errors.Is(err, os.ErrExist) {
+		return nil // keep the keys it has
+	}
+	if err != nil {
+		return err
+	}
+	defer keys.Close()
+	if _, err := keys.Write(data); err != nil {
+		return err
+	}
+	return keys.Chown(uid, gid)
 }
 
 func writeHostRule(dir, deployUser string, check, checkBinary func(string) error) error {

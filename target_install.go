@@ -9,6 +9,9 @@ import (
 	"webtyp.com/lang"
 )
 
+// commandAddRemote creates the GitHub repository of a project that has none. A variable: a command is not translated.
+var commandAddRemote = "gonew add-remote <path> --owner <owner>"
+
 // serverCheck is the shell line Check runs on the server without root: it changes nothing and prints what is missing.
 func serverCheck(app, repo string) string {
 	return "test -x " + BinPath + " || echo '" + lineNoProgram + "'; " +
@@ -24,7 +27,7 @@ func (t *Target) checkServer(p deploy.Plan) ([]deploy.Missing, error) {
 		return []deploy.Missing{{
 			Item:   lang.Text("Server SSH address"),
 			Why:    lang.Text("DEPLOY installs and updates the server over SSH, with your own SSH key. Saved as SERVER_SSH in the project's .env (not a secret)."),
-			Steps:  []lang.Text{lang.Text("Type the SSH destination of the server, e.g. deploy@203.0.113.7 or an alias from ~/.ssh/config")},
+			Steps:  []lang.Text{lang.Text("Type user@server, e.g. deploy@203.0.113.7. The user can be new: DEPLOY creates it")},
 			Fix:    deploy.FixInput,
 			Accept: t.acceptServerSSH,
 		}}, nil
@@ -33,43 +36,24 @@ func (t *Target) checkServer(p deploy.Plan) ([]deploy.Missing, error) {
 		return []deploy.Missing{{
 			Item:  lang.Text("GitHub repository of the project"),
 			Why:   lang.Text("The server downloads each version from it"),
-			Steps: []lang.Text{lang.Text("Publish the project on GitHub: gonew add-remote <path> --owner <owner>")},
+			Steps: []lang.Text{lang.Text("Publish the project on GitHub:"), lang.Text(commandAddRemote)},
 			Fix:   deploy.FixManual,
 		}}, nil
 	}
 
-	said := map[string]bool{}
-	last := ""
-	if err := t.cfg.RunSSH(host, []string{serverCheck(p.Name, t.cfg.Repo)}, nil, func(line string) {
-		line = strings.TrimSpace(line)
-		said[line], last = true, line
-	}); err != nil {
-		return []deploy.Missing{{
-			Item: lang.Text("Server not reachable over SSH"),
-			Why:  lang.Text(fmt.Sprintf("%s does not accept the connection (%v: %s). GitHub still publishes the version.", host, err, last)),
-			Steps: []lang.Text{
-				lang.Text("Check that the server is on and that this command enters without a password: ssh " + host),
-			},
-			Fix: deploy.FixManual,
-		}}, nil
+	reply := t.ask(host, serverCheck(p.Name, t.cfg.Repo))
+	if m := t.notReached(host, reply, lang.Text("Approve this computer's connection to the server")); m != nil {
+		return []deploy.Missing{*m}, nil
 	}
-	if said[lineNoProgram] {
-		return []deploy.Missing{{
-			Item:  lang.Text("The selfupdate program on the server"),
-			Why:   lang.Text("It installs and updates the app there"),
-			Steps: []lang.Text{lang.Text("Follow Step 1 of https://github.com/webtyp/selfupdate#readme on the server")},
-			Fix:   deploy.FixManual,
-		}}, nil
+	if reply.refused() || reply.says(lineNoProgram) || reply.says(lineNoRule) {
+		missing := []deploy.Missing{t.checkPreparation()}
+		if !reply.refused() && !reply.says(lineNoApp) {
+			return missing, nil
+		}
+		more, err := t.checkFirstInstall(p)
+		return append(missing, more...), err
 	}
-	if said[lineNoRule] {
-		return []deploy.Missing{{
-			Item:  lang.Text("Permission to install on the server without a password"),
-			Why:   lang.Text("Only an administrator of the server can give it, once"),
-			Steps: []lang.Text{lang.Text("Run in a terminal: " + t.firstTimeCommand(host) + " and press Enter at each question: DEPLOY sends the keys later")},
-			Fix:   deploy.FixManual,
-		}}, nil
-	}
-	if !said[lineNoApp] {
+	if !reply.says(lineNoApp) {
 		return nil, nil // the server keeps its own keys
 	}
 	return t.checkFirstInstall(p)
@@ -130,11 +114,6 @@ func (t *Target) acceptGitHubToken(value string) error {
 	return t.cfg.SaveGitHubToken(value)
 }
 
-// firstTimeCommand is what a person with the server's administrator password runs once: it leaves the sudoers line (D39).
-func (t *Target) firstTimeCommand(host string) string {
-	return "ssh -t " + host + " sudo " + InstallCommand(t.cfg.Repo)
-}
-
 // InstallVersion runs InstallCommand on the server over SSH with `sudo -n` (the D39 sudoers line allows that one
 // command line) and returns nil only when the server says it runs version. The server keeps its keys: this machine
 // sends one, through the command's standard input, only when the server says it has none or GitHub no longer takes it.
@@ -151,7 +130,7 @@ func (t *Target) InstallVersion(p deploy.Plan, version string) error {
 		said, err := t.runInstall(host, keys, version)
 		switch {
 		case said.needsPassword:
-			return fmt.Errorf("%w: run once in a terminal: %s", ErrNoInstallRule, t.firstTimeCommand(host))
+			return ErrNoInstallRule
 		case err == nil && said.version:
 			return nil
 		case err != nil && said.noGitHubToken && keys.GitHubToken == "":
@@ -196,7 +175,7 @@ func (t *Target) runInstall(host string, keys InstallInput, version string) (ser
 	}
 	t.cfg.Log("ssh " + host + " sudo -n " + InstallCommand(t.cfg.Repo))
 	var said serverSaid
-	err = t.cfg.RunSSH(host, []string{"sudo", "-n", BinPath, CommandInstall, t.cfg.Repo}, input, func(line string) {
+	err = t.cfg.RunSSH(host, []string{sudoInEnglish, "sudo", "-n", BinPath, CommandInstall, t.cfg.Repo}, input, func(line string) {
 		t.cfg.Log(line)
 		line = strings.TrimSpace(line)
 		if line == "" {

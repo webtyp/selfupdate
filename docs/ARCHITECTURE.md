@@ -23,6 +23,7 @@ For the ecosystem-wide design rationale behind self-hosted deployments, see [SEL
 | File | Single Responsibility | Related Diagram |
 |---|---|---|
 | `target.go`, `target_install.go` | `selfupdate.Server` (`deploy.TargetID`) used in an app's `config/deploy.go`: `Check` asks the server over SSH what it lacks, `InstallVersion` installs a published version there. | — |
+| `target_prepare.go` | D47: prepares a server that lacks the user, the program or the permission. It asks for the administrator's user and password, sends the password to `sudo` through the SSH command's standard input and runs `allow-install` there. A connection that Tailscale holds for approval is reported at once with its link. | — |
 | `install_input.go` | `InstallInput`: the keys DEPLOY hands to `install` through its standard input. | — |
 | `lock_unix.go` | The lock on `/opt/<app>/apply.lock` that keeps `install`, the supervisor and a restore from switching the app at once. | — |
 | `layout.go` | Defines the canonical directory paths (`/opt/<app>`), file names, service names, ports, UIDs, and environment keys shared with [`webtyp/deploy`](https://github.com/webtyp/deploy) and [`webtyp/gorelease`](https://github.com/webtyp/gorelease). | — |

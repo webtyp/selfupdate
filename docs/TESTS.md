@@ -89,8 +89,13 @@
 | [TestSupervisor_CheckFindsVersion](../tests/supervisor_test.go) | `Supervisor.Check` enters `PhaseAvailable` when update exists. |
 | [TestSupervisor_CheckNothingNewer](../tests/supervisor_test.go) | `Supervisor.Check` returns to `PhaseIdle` when up to date. |
 | [TestSupervisor_StartsIdle](../tests/supervisor_test.go) | `NewSupervisor` starts in `PhaseIdle`. |
-| [TestTarget_AsksForTheServerSSHAndSavesIt](../tests/server_ssh_test.go) | Without `SERVER_SSH`, `Check` asks for it (input, not secret, refuses an ssh option) and saves it. |
-| [TestTarget_CheckNamesWhatTheServerLacks](../tests/server_ssh_test.go) | A server that is off, or without the sudo rule, is named by `Check` before a version is built. |
+| [TestTarget_AsksForTheServerSSHAndSavesIt](../tests/server_ssh_test.go) | Without `SERVER_SSH`, `Check` asks for it (input, not secret; refuses an ssh option, a server without user and root) and saves it. |
+| [TestTarget_CheckNamesWhatTheServerLacks](../tests/server_ssh_test.go) | A server that is off, or a project without GitHub repository, is named by `Check` before a version is built. |
+| [TestTarget_PreparesANewServerWithTheAdministratorsPassword](../tests/target_prepare_test.go) | D47: without the user, the program or the permission, `Check` asks for the administrator's user and then the password, which reaches `sudo` through the standard input and appears in no argument or log. |
+| [TestTarget_CheckListsTheGitHubTokenAfterThePassword](../tests/target_prepare_test.go) | What comes after the password is already in the list. |
+| [TestTarget_PasswordTheServerRefuses](../tests/target_prepare_test.go) | A wrong password, a user without `sudo` and a failed installer are told apart; a password of two lines never reaches the server. |
+| [TestTarget_CheckSaysHowToLetThisComputerIn](../tests/target_prepare_test.go) | Tailscale rules, a missing SSH key and a server that is off are each a step with its link or command. |
+| [TestTarget_CheckDoesNotWaitForTheApprovalOfTailscale](../tests/target_prepare_test.go) | A connection held for approval is reported at once with its link. |
 | [TestTarget_CheckAsksForTheGitHubTokenOnlyForANewServer](../tests/server_ssh_test.go) | A new server needs a GitHub token that can download the app; one that runs it keeps its own. |
 | [TestTarget_InstallVersionSendsNoKeyToAServerThatHasThem](../tests/server_ssh_test.go) | `InstallVersion` runs exactly the command line the sudo rule allows, sends no key and makes none. |
 | [TestTarget_InstallVersionHandsANewServerItsKeys](../tests/server_ssh_test.go) | The keys a server says it lacks go through the command's input, never its arguments or the log. |
@@ -127,4 +132,4 @@
 | [TestHostProvisioningInDebian13VM](../tests/host_vm_test.go) | Live Debian 13 KVM integration test (`WEBTYP_VM_TEST=1`): runs `selfupdate host` twice (root, then `deploy` via `sudo -n`) and verifies all D1/D5/D6/D9 invariants. |
 | [TestInstallPutsDockerWithoutCuttingBridges](../tests/docker_vm_test.go) | `selfupdate install` on a Debian 13 without Docker installs it; traffic across a network bridge (virtual machines) never stops, and a second install does not restart Docker. Needs `WEBTYP_VM_TEST=1`. |
 | [TestInstall_WithoutTunnelTokenStartsNoTunnel](../tests/no_tunnel_test.go) | Without a tunnel token the app is installed for the local network only: `docker compose` starts no `cloudflared`. |
-| [TestTargetInstallsOverRealSSH](../tests/install_ssh_vm_test.go) | Against a real Debian 13 over SSH: a user without administrator password can run only the install, and the keys reach the server without appearing in any log. Needs `WEBTYP_VM_TEST=1`. |
+| [TestTargetInstallsOverRealSSH](../tests/install_ssh_vm_test.go) | Against a real Debian 13 over SSH: the administrator's password prepares it (repeating it is safe), the created user can run only the install, and neither the password nor the keys appear in any log. Needs `WEBTYP_VM_TEST=1`. |

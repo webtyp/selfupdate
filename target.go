@@ -28,17 +28,16 @@ var (
 	ErrNoServerSSH = errors.New("selfupdate: SERVER_SSH is not set in the project's .env")
 	// ErrNoRepo: the project has no github.com origin, so there is no <owner/repo> to install.
 	ErrNoRepo = errors.New("selfupdate: the project's owner/repo is unknown (no github.com origin)")
-	// ErrNoInstallRule: sudo asked for a password, so the D39 sudoers line is not on the server yet; the error carries
-	// the one command that installs it.
-	ErrNoInstallRule = errors.New("selfupdate: the server does not allow the install without a password yet")
-	// ErrServerSSHValue: SERVER_SSH must be one SSH destination (user@host or a ~/.ssh/config alias), nothing else.
-	ErrServerSSHValue = errors.New("selfupdate: SERVER_SSH must be one SSH destination such as deploy@203.0.113.7")
+	// ErrNoInstallRule: sudo asked for a password, so the server is not prepared yet: DEPLOY does it (D47).
+	ErrNoInstallRule = errors.New("selfupdate: the server is not prepared to install without a password yet: DEPLOY does it")
+	// ErrServerSSHValue: SERVER_SSH must be user@server; the user is not root, because all it may do is install the app.
+	ErrServerSSHValue = errors.New("selfupdate: SERVER_SSH must be user@server such as deploy@203.0.113.7, and the user not root")
 	// ErrNotInstalled: the server did not end up running the version; the text is the last thing it said.
 	ErrNotInstalled = errors.New("selfupdate: the server did not install the version")
 )
 
-// EnvServerSSH is the project's .env key with the SSH destination of the server (user@host or a ~/.ssh/config
-// alias). Configuration, not a secret (skill secrets): each developer reaches it with their own SSH key.
+// EnvServerSSH is the project's .env key with the SSH destination of the server, user@server (server may be a
+// ~/.ssh/config alias). Configuration, not a secret (skill secrets): each developer reaches it with their own SSH key.
 const EnvServerSSH = "SERVER_SSH"
 
 // sudoNeedsPassword is what `sudo -n` prints when no rule lets the command run without a password.
@@ -61,6 +60,9 @@ type TargetConfig struct {
 	// ServerSSH is EnvServerSSH as read from the project's .env; SaveServerSSH writes it there when a person types it.
 	ServerSSH     string
 	SaveServerSSH func(value string) error
+	// ServerAdmin is EnvServerAdmin as read from the project's .env; SaveServerAdmin writes it there when a person types it.
+	ServerAdmin     string
+	SaveServerAdmin func(value string) error
 	// LANAddress is EnvLANAddress as read from the project's .env: the server's address the app is published on;
 	// "" keeps the one the server has.
 	LANAddress string
@@ -86,6 +88,7 @@ type Target struct {
 
 	mu        sync.Mutex
 	serverSSH string
+	admin     string
 }
 
 var _ deploy.Installer = (*Target)(nil)
@@ -106,7 +109,15 @@ func NewTarget(cfg TargetConfig) (*Target, error) {
 	if cfg.CheckGitHubToken == nil {
 		cfg.CheckGitHubToken = func(repo, token string) error { return GitHub{Repo: repo, Token: token}.CheckServerToken() }
 	}
-	return &Target{cfg: cfg, serverSSH: strings.TrimSpace(cfg.ServerSSH)}, nil
+	t := &Target{cfg: cfg}
+	// A value that cannot be used is asked for again by Check, with its format.
+	if v := strings.TrimSpace(cfg.ServerSSH); validSSHDestination(v) {
+		t.serverSSH = v
+	}
+	if v := strings.TrimSpace(cfg.ServerAdmin); validUser(v) {
+		t.admin = v
+	}
+	return t, nil
 }
 
 func (t *Target) ID() deploy.TargetID { return Server }
@@ -190,9 +201,10 @@ func (t *Target) acceptServerSSH(value string) error {
 	return nil
 }
 
-// validSSHDestination accepts one token without spaces or a leading dash (ssh would read it as an option).
+// validSSHDestination accepts user@server and nothing ssh or the server's shell could read as something else.
 func validSSHDestination(s string) bool {
-	return s != "" && !strings.HasPrefix(s, "-") && !strings.ContainsAny(s, " \t\n\r;|&$`'\"")
+	user, host, ok := strings.Cut(s, "@")
+	return ok && validUser(user) && host != "" && !strings.HasPrefix(host, "-") && !strings.ContainsAny(host, " \t\n\r;|&$`'\"@")
 }
 
 func defaultRunSSH(host string, args []string, input []byte, line func(string)) error {

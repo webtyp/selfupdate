@@ -20,6 +20,8 @@ const (
 	DirSudoers = "/etc/sudoers.d"
 	// CommandInstall is the subcommand that installs or updates an app: `selfupdate install <owner/repo>`.
 	CommandInstall = "install"
+	// CommandAllowInstall is the subcommand DEPLOY runs once as administrator: `selfupdate allow-install <user> <owner/repo>`.
+	CommandAllowInstall = "allow-install"
 
 	installRulePrefix = "selfupdate-"
 	installRuleMode   = 0o440
@@ -27,8 +29,8 @@ const (
 )
 
 var (
-	// ErrSudoUser: the name sudo reported (SUDO_USER) is not a plain Unix user name, so no sudoers line is written.
-	ErrSudoUser = errors.New("selfupdate: SUDO_USER is not a plain user name")
+	// ErrSudoUser: the user of the sudoers line is not a plain Unix user name, so none is written.
+	ErrSudoUser = errors.New("selfupdate: not a plain user name other than root")
 	// ErrInstallRuleInvalid: visudo rejected the line; nothing was installed.
 	ErrInstallRuleInvalid = errors.New("selfupdate: visudo rejected the install rule")
 )
@@ -52,6 +54,34 @@ func InstallRule(user, repo string) string {
 		rule += user + " ALL=(" + rootUser + ") NOPASSWD: " + c + "\n"
 	}
 	return rule
+}
+
+// AllowInstall lets user install repo and nothing else (D47): it creates the user without password or administrator
+// groups when it does not exist, gives it the SSH keys that already enter as sudoUser (who ran sudo; "" = none) and
+// writes InstallRule. It touches no firewall, SSH server, Docker or other user. It must run as root; repeating it is safe.
+// Example: path, err := selfupdate.AllowInstall("deploy", "acme/shop", os.Getenv("SUDO_USER"))
+func AllowInstall(user, repo, sudoUser string) (string, error) {
+	if os.Geteuid() != 0 {
+		return "", ErrNotRoot
+	}
+	if !validUser(user) {
+		return "", ErrSudoUser
+	}
+	if !validRepo(repo) {
+		return "", ErrAppRepo
+	}
+	// A user of the server that is not the automation one keeps its groups: it may be the administrator's own.
+	if !userExists(user) || user == UserDeploy {
+		if err := ensureUser(user, false); err != nil {
+			return "", err
+		}
+	}
+	if validUser(sudoUser) && sudoUser != user {
+		if err := copySSHKeys(sudoUser, user); err != nil {
+			return "", err
+		}
+	}
+	return writeInstallRule(DirSudoers, user, repo, visudoCheck, RootOnlyWritable)
 }
 
 // installRuleFile names the sudoers file of repo. sudo skips a file whose name has a dot, so it carries none.

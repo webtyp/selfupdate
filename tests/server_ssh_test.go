@@ -30,7 +30,7 @@ var shopPlan = deploy.Plan{Name: "shop", Domain: "app.example.com", Target: self
 
 const (
 	testHost     = "deploy@203.0.113.7"
-	typedInstall = "sudo -n " + selfupdate.BinPath + " " + selfupdate.CommandInstall + " acme/shop"
+	typedInstall = "LC_ALL=C sudo -n " + selfupdate.BinPath + " " + selfupdate.CommandInstall + " acme/shop"
 )
 
 // fakeServer answers what a server says over SSH: to Check, the lines of check; to each install, the next of installs.
@@ -104,8 +104,10 @@ func TestTarget_AsksForTheServerSSHAndSavesIt(t *testing.T) {
 	if err != nil || len(missing) != 1 || missing[0].Fix != deploy.FixInput || missing[0].Secret {
 		t.Fatalf("want the SSH address (input, not secret), got %+v, %v", missing, err)
 	}
-	if err := missing[0].Accept("-oProxyCommand=evil"); !errors.Is(err, selfupdate.ErrServerSSHValue) {
-		t.Fatalf("an ssh option as destination: err = %v, want ErrServerSSHValue", err)
+	for _, bad := range []string{"-oProxyCommand=evil", "deploy@-oProxyCommand=evil", "server-alias", "root@203.0.113.7", "deploy@a b"} {
+		if err := missing[0].Accept(bad); !errors.Is(err, selfupdate.ErrServerSSHValue) {
+			t.Fatalf("Accept(%q) = %v, want ErrServerSSHValue", bad, err)
+		}
 	}
 	if err := missing[0].Accept(" " + testHost + " "); err != nil || saved != testHost {
 		t.Fatalf("Accept: err = %v, saved = %q", err, saved)
@@ -127,13 +129,6 @@ func TestTarget_CheckNamesWhatTheServerLacks(t *testing.T) {
 	missing, err = targetOf(t, &fakeServer{}, noRepo).Check(shopPlan, nil)
 	if err != nil || len(missing) != 1 || missing[0].Fix != deploy.FixManual {
 		t.Fatalf("no GitHub repository: %+v, %v", missing, err)
-	}
-
-	noRule := &fakeServer{check: []string{"selfupdate-check: no sudo rule", "selfupdate-check: app not installed"}}
-	missing, err = targetOf(t, noRule, nil).Check(shopPlan, nil)
-	if err != nil || len(missing) != 1 || missing[0].Fix != deploy.FixManual ||
-		!strings.Contains(string(missing[0].Steps[0]), "ssh -t "+testHost+" sudo /usr/local/bin/selfupdate install acme/shop") {
-		t.Fatalf("no sudo rule: %+v, %v", missing, err)
 	}
 }
 
@@ -221,7 +216,7 @@ func TestTarget_InstallVersionTellsWhyItIsNotInstalled(t *testing.T) {
 	}{
 		{"taken back", exit1("updating v1.0.0 → v1.1.0", selfupdate.ErrUnhealthy.Error()), selfupdate.ErrNotInstalled, "did not become healthy"},
 		{"another version", serverAnswer{lines: []string{"v1.0.0"}}, selfupdate.ErrNotInstalled, "it runs v1.0.0"},
-		{"no sudo rule", exit1("sudo: a password is required"), selfupdate.ErrNoInstallRule, "ssh -t " + testHost + " sudo /usr/local/bin/selfupdate install acme/shop"},
+		{"no sudo rule", exit1("sudo: a password is required"), selfupdate.ErrNoInstallRule, "DEPLOY"},
 		{"no GitHub token anywhere", exit1(selfupdate.ErrNoGitHubToken.Error()), selfupdate.ErrNoGitHubToken, "DEPLOY"},
 	}
 	for _, c := range cases {
