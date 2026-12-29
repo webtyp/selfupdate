@@ -142,7 +142,9 @@ func (t *Target) notReached(dest string, reply serverReply, approveItem lang.Tex
 			Why:  lang.Text(dest + ": " + reply.lineWith(saysTailnetDeny)),
 			Steps: []lang.Text{
 				lang.Text("Open this page:"), lang.Text(urlTailnetRules),
-				lang.Text("Add this line to its «ssh» list and save:"), toCopy(tailnetRule(ruleAction, user)),
+				lang.Text("In the menu on the left, under «Access controls», open «JSON editor»"),
+				lang.Text("Look for the `\"ssh\"` list in that text"),
+				lang.Text("Paste this line inside the list, as its first one, without deleting the others, and save:"), toCopy(tailnetRule(ruleAction, user)),
 			},
 			Fix: deploy.FixManual,
 		}
