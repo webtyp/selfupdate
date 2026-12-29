@@ -141,7 +141,7 @@ func (t *Target) notReached(dest string, reply serverReply, approveItem lang.Tex
 				lang.Text("Open this page:"), lang.Text(urlTailnetRules),
 				lang.Text("Add this line to its «ssh» list and save:"), lang.Text(tailnetRule(ruleAction, user)),
 			},
-			Fix:   deploy.FixManual,
+			Fix: deploy.FixManual,
 		}
 	case reply.err != nil && !reply.refused():
 		return &deploy.Missing{
