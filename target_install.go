@@ -16,10 +16,27 @@ var commandAddRemote = "gonew add-remote <path> --owner <owner>"
 var urlNewGitHubToken = "https://github.com/settings/tokens/new?scopes=repo,read:packages&description="
 
 // serverCheck is the shell line Check runs on the server without root: it changes nothing and prints what is missing.
-func serverCheck(app, repo string) string {
+func (t *Target) serverCheck(app string) string {
+	needs, publisher := InstallCommand(t.cfg.Repo), ""
+	if t.cfg.Direct != nil {
+		needs = ReceiveCommand(t.cfg.Repo)
+		publisher = "; grep -qxF '" + t.cfg.Direct.Publisher + "' " + publishersFile(DirPublishers, t.cfg.Repo) +
+			" 2>/dev/null || echo '" + lineNoKey + "'"
+	}
 	return "test -x " + BinPath + " || echo '" + lineNoProgram + "'; " +
-		"sudo -n -l " + InstallCommand(repo) + " >/dev/null 2>&1 || echo '" + lineNoRule + "'; " +
-		"test -d " + AppDir(app) + " || echo '" + lineNoApp + "'"
+		"sudo -n -l " + needs + " >/dev/null 2>&1 || echo '" + lineNoRule + "'; " +
+		"test -d " + AppDir(app) + " || echo '" + lineNoApp + "'" + publisher
+}
+
+// Ready reports whether the server answers and lacks nothing to get the next version this way: no person has to do
+// anything.
+func (t *Target) Ready(p deploy.Plan) bool {
+	host := t.sshDestination()
+	if host == "" || !validRepo(t.cfg.Repo) || !validName(p.Name) {
+		return false
+	}
+	reply := t.ask(host, t.serverCheck(p.Name))
+	return reply.err == nil && reply.approveURL == "" && len(reply.lines) == 0
 }
 
 // checkServer reports what only a person can give before a version can be installed, so nobody waits for the whole
@@ -44,13 +61,21 @@ func (t *Target) checkServer(p deploy.Plan) ([]deploy.Missing, error) {
 		}}, nil
 	}
 
-	reply := t.ask(host, serverCheck(p.Name, t.cfg.Repo))
+	reply := t.ask(host, t.serverCheck(p.Name))
 	if m := t.notReached(host, reply, lang.Text("Approve this computer's connection to the server")); m != nil {
 		return []deploy.Missing{*m}, nil
 	}
-	if reply.refused() || reply.says(lineNoProgram) || reply.says(lineNoRule) {
+	if t.cfg.Direct != nil && reply.says(lineNoApp) {
+		return []deploy.Missing{{
+			Item:  lang.Text("The app is not on the server yet"),
+			Why:   lang.Text("Its first version comes from GitHub, with the services and the keys of the server"),
+			Steps: []lang.Text{lang.Text("Choose the GitHub + Tailscale mode and install the first version with it")},
+			Fix:   deploy.FixManual,
+		}}, nil
+	}
+	if reply.refused() || reply.says(lineNoProgram) || reply.says(lineNoRule) || reply.says(lineNoKey) {
 		missing := []deploy.Missing{t.checkPreparation(host, reply.lineWith(saysTailnetDeny))}
-		if !reply.refused() && !reply.says(lineNoApp) {
+		if t.cfg.Direct != nil || !reply.refused() && !reply.says(lineNoApp) {
 			return missing, nil
 		}
 		more, err := t.checkFirstInstall(p)
@@ -128,6 +153,9 @@ func (t *Target) InstallVersion(p deploy.Plan, version string) error {
 	if !validRepo(t.cfg.Repo) {
 		return ErrNoRepo
 	}
+	if t.cfg.Direct != nil {
+		return t.sendVersion(host, version)
+	}
 	keys := InstallInput{LANAddress: t.cfg.LANAddress}
 	for {
 		said, err := t.runInstall(host, keys, version)
@@ -162,6 +190,24 @@ func (t *Target) InstallVersion(p deploy.Plan, version string) error {
 	}
 }
 
+// sendVersion hands the server the version this computer built.
+func (t *Target) sendVersion(host, version string) error {
+	data, err := t.cfg.Direct.Package(version)
+	if err != nil {
+		return err
+	}
+	said, err := t.runOnServer(host, CommandReceive, data, version)
+	switch {
+	case said.needsPassword:
+		return ErrNoInstallRule
+	case err != nil:
+		return fmt.Errorf("%w %s: %s (%v)", ErrNotInstalled, version, said.last, err)
+	case !said.version:
+		return fmt.Errorf("%w %s: it runs %s", ErrNotInstalled, version, said.last)
+	}
+	return nil
+}
+
 // serverSaid is what InstallVersion understood of the lines one install printed.
 type serverSaid struct {
 	needsPassword bool
@@ -176,9 +222,14 @@ func (t *Target) runInstall(host string, keys InstallInput, version string) (ser
 	if err != nil {
 		return serverSaid{}, err
 	}
-	t.cfg.Log("ssh " + host + " sudo -n " + InstallCommand(t.cfg.Repo))
+	return t.runOnServer(host, CommandInstall, input, version)
+}
+
+// runOnServer runs one of RootCommands and reads whether the server ends up with version.
+func (t *Target) runOnServer(host, subcommand string, input []byte, version string) (serverSaid, error) {
+	t.cfg.Log("ssh " + host + " sudo -n " + BinPath + " " + subcommand + " " + t.cfg.Repo)
 	var said serverSaid
-	err = t.cfg.RunSSH(host, []string{sudoInEnglish, "sudo", "-n", BinPath, CommandInstall, t.cfg.Repo}, input, func(line string) {
+	err := t.cfg.RunSSH(host, []string{sudoInEnglish, "sudo", "-n", BinPath, subcommand, t.cfg.Repo}, input, func(line string) {
 		t.cfg.Log(line)
 		line = strings.TrimSpace(line)
 		if line == "" {

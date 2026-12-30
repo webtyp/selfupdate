@@ -79,6 +79,11 @@ func (c Compose) Backup(w io.Writer) error {
 
 func (c Compose) Pull(ref string) error { return c.run(io.Discard, nil, cmdDocker, argPull, ref) }
 
+func (c Compose) Load(r io.Reader) error {
+	return c.runWithStdin(r, io.Discard, nil, cmdDocker, argLoad)
+}
+
+const argLoad = "load"
 const argRun = "run"
 const argRemove = "--rm"
 

@@ -258,7 +258,7 @@ func (t *Target) acceptAdminPassword(password string) error {
 	user, _, _ := strings.Cut(t.sshDestination(), "@")
 	dest := t.adminDestination(t.serverAdmin())
 	reply := serverReply{}
-	reply.err = t.cfg.RunSSH(dest, []string{prepareCommand(user, t.cfg.Repo)}, []byte(password+"\n"), func(line string) {
+	reply.err = t.cfg.RunSSH(dest, []string{prepareCommand(user, t.cfg.Repo, t.publisher())}, []byte(password+"\n"), func(line string) {
 		if line = strings.TrimSpace(line); line != "" {
 			t.cfg.Log(line)
 			reply.lines = append(reply.lines, line)
@@ -277,8 +277,16 @@ func (t *Target) acceptAdminPassword(password string) error {
 
 // prepareCommand is the shell line that prepares the server for user to install repo. -k makes sudo always read the
 // password, and the script closes its input first: if sudo needed none, the password must not become a command.
-func prepareCommand(user, repo string) string {
+func prepareCommand(user, repo, publisher string) string {
 	script := "exec </dev/null\n" + InstallScriptSh()
 	return sudoInEnglish + " sudo -k -S -p '' /bin/bash -c '" + strings.ReplaceAll(script, "'", `'\''`) + "' " +
-		binaryName + " " + CommandAllowInstall + " " + user + " " + repo
+		binaryName + " " + CommandAllowInstall + " " + user + " " + repo + publisher
+}
+
+// publisher is the last argument of CommandAllowInstall, "" when GitHub builds the versions.
+func (t *Target) publisher() string {
+	if t.cfg.Direct == nil {
+		return ""
+	}
+	return " " + t.cfg.Direct.Publisher
 }

@@ -94,12 +94,27 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Println(st.Version)
-	case selfupdate.CommandAllowInstall:
-		if len(os.Args) != 4 {
+	case selfupdate.CommandReceive:
+		if len(os.Args) != 3 {
 			usage()
 			os.Exit(1)
 		}
-		rule, err := selfupdate.AllowInstall(os.Args[2], os.Args[3], os.Getenv("SUDO_USER"))
+		st, err := selfupdate.Receive(selfupdate.ReceiveConfig{Repo: os.Args[2], Input: os.Stdin, Log: os.Stderr})
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Println(st.Version)
+	case selfupdate.CommandAllowInstall:
+		if len(os.Args) != 4 && len(os.Args) != 5 {
+			usage()
+			os.Exit(1)
+		}
+		publisher := ""
+		if len(os.Args) == 5 {
+			publisher = os.Args[4]
+		}
+		rule, err := selfupdate.AllowInstall(os.Args[2], os.Args[3], os.Getenv("SUDO_USER"), publisher)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -223,5 +238,5 @@ func runProxy(listenAddr, routesPath string) error {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "Usage:\n  selfupdate host\n  selfupdate allow-install <user> <owner/repo>\n  selfupdate install <owner/repo>\n  selfupdate serve <owner/repo> <app>\n  selfupdate proxy <listen-addr> <routes.json>\n  selfupdate restore <app> <file>")
+	fmt.Fprintln(os.Stderr, "Usage:\n  selfupdate host\n  selfupdate allow-install <user> <owner/repo> [publisher]\n  selfupdate install <owner/repo>\n  selfupdate receive <owner/repo> < version\n  selfupdate serve <owner/repo> <app>\n  selfupdate proxy <listen-addr> <routes.json>\n  selfupdate restore <app> <file>")
 }

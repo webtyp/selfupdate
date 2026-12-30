@@ -25,6 +25,16 @@ var (
 type Update struct {
 	Manifest update.Manifest
 	Compose  []byte
+
+	imageFile string // the image that a publisher sent, already checked; "" = it is downloaded from the registry
+}
+
+// reference is the image as Docker names it on the server.
+func (u Update) reference() string {
+	if u.imageFile != "" {
+		return sentReference(u.Manifest)
+	}
+	return u.Manifest.Reference()
 }
 
 // Checker finds a newer version that the app repository's release workflow signed keyless (D41): the bundle signs

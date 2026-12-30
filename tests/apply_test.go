@@ -18,6 +18,7 @@ import (
 type fakeEngine struct {
 	calls          []string
 	loadedSQL      []string
+	loadedImage    []byte
 	backupErr      error
 	pullErr        error
 	migrateErr     error
@@ -47,6 +48,13 @@ func (e *fakeEngine) Backup(w io.Writer) error {
 func (e *fakeEngine) Pull(ref string) error {
 	e.calls = append(e.calls, "pull "+ref)
 	return e.pullErr
+}
+
+func (e *fakeEngine) Load(r io.Reader) error {
+	data, err := io.ReadAll(r)
+	e.calls = append(e.calls, "load")
+	e.loadedImage = data
+	return err
 }
 
 func (e *fakeEngine) Migrate(ref string) error {

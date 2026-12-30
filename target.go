@@ -48,6 +48,7 @@ const (
 	lineNoProgram = "selfupdate-check: no program"
 	lineNoRule    = "selfupdate-check: no sudo rule"
 	lineNoApp     = "selfupdate-check: app not installed"
+	lineNoKey     = "selfupdate-check: this computer may not send versions"
 	lineHasUser   = "selfupdate-check: user exists"
 )
 
@@ -68,6 +69,10 @@ type TargetConfig struct {
 	// "" keeps the one the server has.
 	LANAddress string
 
+	// Direct makes this computer build each version and send it to the server, which must already run the app;
+	// nil = the server downloads what GitHub built.
+	Direct *Direct
+
 	// GitHubToken reads the token a new server needs to download the app, from the person's keyring ("" = none yet);
 	// SaveGitHubToken keeps the one they type. CheckGitHubToken refuses one that cannot do it; nil = ask GitHub.
 	GitHubToken      func() (string, error)
@@ -81,6 +86,14 @@ type TargetConfig struct {
 	// RunSSH runs args on host with input as the command's standard input and hands each output line to line; nil =
 	// `ssh -o BatchMode=yes host args…`, which never waits for a keyboard.
 	RunSSH func(host string, args []string, input []byte, line func(string)) error
+}
+
+// Direct is how a computer that builds the versions itself hands them over (Receive).
+type Direct struct {
+	// Publisher is its public key (EncodePublisher). DEPLOY adds it to the server with the administrator's password.
+	Publisher string
+	// Package is version built and signed (SentVersion.Pack).
+	Package func(version string) ([]byte, error)
 }
 
 // Target implements deploy.Target and deploy.Installer for a self-hosted server running Docker Compose.
@@ -100,6 +113,9 @@ var _ deploy.Target = (*Target)(nil)
 func NewTarget(cfg TargetConfig) (*Target, error) {
 	if cfg.RootDir == "" {
 		return nil, ErrNoRootDir
+	}
+	if cfg.Direct != nil && (!validPublisher(cfg.Direct.Publisher) || cfg.Direct.Package == nil) {
+		return nil, ErrPublisher
 	}
 	if cfg.Log == nil {
 		cfg.Log = func(...any) {}

@@ -20,7 +20,8 @@ const (
 	DirSudoers = "/etc/sudoers.d"
 	// CommandInstall is the subcommand that installs or updates an app: `selfupdate install <owner/repo>`.
 	CommandInstall = "install"
-	// CommandAllowInstall is the subcommand DEPLOY runs once as administrator: `selfupdate allow-install <user> <owner/repo>`.
+	// CommandAllowInstall is the subcommand DEPLOY runs once as administrator: `selfupdate allow-install <user>
+	// <owner/repo> [publisher]`.
 	CommandAllowInstall = "allow-install"
 
 	installRulePrefix = "selfupdate-"
@@ -42,12 +43,12 @@ func InstallCommand(repo string) string { return BinPath + " " + CommandInstall 
 // RootCommands are the exact command lines this version of selfupdate needs to run as root for repo (D40). The list
 // lives here, in signed code: a new one reaches every server with the next self-update, when install rewrites the rule.
 func RootCommands(repo string) []string {
-	return []string{InstallCommand(repo)}
+	return []string{InstallCommand(repo), ReceiveCommand(repo)}
 }
 
 // InstallRule is the sudoers file install leaves: one line per RootCommands entry, each letting user run exactly that
 // command line without a password.
-// Example: selfupdate.InstallRule("deploy", "acme/shop") == "deploy ALL=(root) NOPASSWD: /usr/local/bin/selfupdate install acme/shop\n"
+// Example: selfupdate.InstallRule("deploy", "acme/shop") starts with "deploy ALL=(root) NOPASSWD: /usr/local/bin/selfupdate install acme/shop\n"
 func InstallRule(user, repo string) string {
 	rule := ""
 	for _, c := range RootCommands(repo) {
@@ -59,8 +60,9 @@ func InstallRule(user, repo string) string {
 // AllowInstall lets user install repo and nothing else (D47): it creates the user without password or administrator
 // groups when it does not exist, gives it the SSH keys that already enter as sudoUser (who ran sudo; "" = none) and
 // writes InstallRule. It touches no firewall, SSH server, Docker or other user. It must run as root; repeating it is safe.
-// Example: path, err := selfupdate.AllowInstall("deploy", "acme/shop", os.Getenv("SUDO_USER"))
-func AllowInstall(user, repo, sudoUser string) (string, error) {
+// publisher (EncodePublisher; "" = none) is the public key of a computer that may also send its own versions (Receive).
+// Example: path, err := selfupdate.AllowInstall("deploy", "acme/shop", os.Getenv("SUDO_USER"), "")
+func AllowInstall(user, repo, sudoUser, publisher string) (string, error) {
 	if os.Geteuid() != 0 {
 		return "", ErrNotRoot
 	}
@@ -78,6 +80,11 @@ func AllowInstall(user, repo, sudoUser string) (string, error) {
 	}
 	if validUser(sudoUser) && sudoUser != user {
 		if err := copySSHKeys(sudoUser, user); err != nil {
+			return "", err
+		}
+	}
+	if publisher != "" {
+		if err := allowPublisher(DirPublishers, repo, publisher); err != nil {
 			return "", err
 		}
 	}

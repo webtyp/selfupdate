@@ -418,7 +418,8 @@ func TestInstall_LeavesTheTypedSudoRule(t *testing.T) {
 	if _, err := selfupdate.Install(cfg); err != nil {
 		t.Fatal(err)
 	}
-	want := "deploy ALL=(root) NOPASSWD: /usr/local/bin/selfupdate install acme/shop\n"
+	want := "deploy ALL=(root) NOPASSWD: /usr/local/bin/selfupdate install acme/shop\n" +
+		"deploy ALL=(root) NOPASSWD: /usr/local/bin/selfupdate receive acme/shop\n"
 	entries, _ := os.ReadDir(sudoers)
 	if len(entries) != 1 || strings.Contains(entries[0].Name(), ".") {
 		t.Fatalf("sudoers.d = %v, want one file without a dot (sudo skips those)", entries)

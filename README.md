@@ -48,7 +48,7 @@ Expected result: the step turns into `✅` and the next one is the GitHub token,
 
 ### Step 2: Install the application (`selfupdate install`)
 
-Press **Deploy** in the DEPLOY tab, or run `gopush`. When GitHub has published the version, it runs `selfupdate install <owner/repo>` on the server ([install flow](docs/diagrams/INSTALL_FLOW.md)).
+Press **Deploy** in the DEPLOY tab, or run `gopush`. In the **Local network** and **Tailscale** modes your computer builds the version and sends it straight to the server ([receive flow](docs/diagrams/RECEIVE_FLOW.md)); in the GitHub mode the server downloads it, as described here. When GitHub has published the version, it runs `selfupdate install <owner/repo>` on the server ([install flow](docs/diagrams/INSTALL_FLOW.md)).
 
 `selfupdate install` ([install.go](install.go)) verifies the latest Release, creates `/opt/shop` ([on-disk layout](docs/ARCHITECTURE.md#22-server-directory-layout-optapp)), writes `/opt/shop/secrets/*` with container UID ownership ([secret contract](docs/ARCHITECTURE.md#43-secret-file-ownership-contract)) and `/opt/shop/docker/config.json` for authenticated `ghcr.io` pulls, waits for `db` healthy, runs migrations, starts all 5 services (`db`, `migrate`, `app`, `cloudflared`, `selfupdate`), waits for `https://<LAN_ADDRESS>:443/health`, logs each stage to `stderr` (with the last 30 log lines of the failing service on error), and prints the installed version to `stdout`. Re-running it with a newer release does what the supervisor does ([apply flow](docs/diagrams/APPLY_FLOW.md)): it copies the database first and goes back to the running version when the new one does not answer; `secrets/*` and `LAN_ADDRESS` are kept:
 
@@ -155,4 +155,5 @@ For all exported path/env constants and sentinel errors, see [layout.go](layout.
 | 5 | [docs/diagrams/PHASES.md](docs/diagrams/PHASES.md) | **How do HTTP calls move the supervisor state?** Transitions between `idle`, `checking`, `available`, `applying`, `rolled_back`, and `backing_up`. |
 | 6 | [docs/diagrams/CHECK_FLOW.md](docs/diagrams/CHECK_FLOW.md) | **How is a GitHub Release verified?** Tag comparison, failed blocklist, P-256 signature verification, and `compose.yaml` digest check. |
 | 7 | [docs/diagrams/APPLY_FLOW.md](docs/diagrams/APPLY_FLOW.md) | **How does an update switch containers and roll back?** Database backup, digest pull, migration, health polling, and automatic rollback. |
-| 8 | [docs/diagrams/PLACEMENT.md](docs/diagrams/PLACEMENT.md) | **Where does `selfupdate` sit in the ecosystem?** Root module dependencies, isolated `tests/go.mod`, and consumers (`app`, `gorelease`). |
+| 8 | [docs/diagrams/RECEIVE_FLOW.md](docs/diagrams/RECEIVE_FLOW.md) | **How does the server take a version built on a person's computer?** Publisher list, signature, same services, image checks. |
+| 9 | [docs/diagrams/PLACEMENT.md](docs/diagrams/PLACEMENT.md) | **Where does `selfupdate` sit in the ecosystem?** Root module dependencies, isolated `tests/go.mod`, and consumers (`app`, `gorelease`). |

@@ -31,6 +31,7 @@ var shopPlan = deploy.Plan{Name: "shop", Domain: "app.example.com", Target: self
 const (
 	testHost     = "deploy@203.0.113.7"
 	typedInstall = "LC_ALL=C sudo -n " + selfupdate.BinPath + " " + selfupdate.CommandInstall + " acme/shop"
+	typedReceive = "LC_ALL=C sudo -n " + selfupdate.BinPath + " " + selfupdate.CommandReceive + " acme/shop"
 )
 
 // fakeServer answers what a server says over SSH: to Check, the lines of check; to each install, the next of installs.
@@ -50,7 +51,7 @@ type serverAnswer struct {
 func (s *fakeServer) run(host string, args []string, input []byte, line func(string)) error {
 	command := strings.Join(args, " ")
 	answer := serverAnswer{s.check, s.checkErr}
-	if command == typedInstall {
+	if command == typedInstall || command == typedReceive {
 		answer = s.installs[len(s.ran)]
 		s.ran = append(s.ran, host+" "+command)
 		s.inputs = append(s.inputs, string(input))
@@ -203,6 +204,50 @@ func TestTarget_InstallVersionHandsANewServerItsKeys(t *testing.T) {
 	}
 	if shown := strings.Join(server.ran, "\n") + logged.String(); strings.Contains(shown, "-secret") {
 		t.Fatalf("a key is visible: %s", shown)
+	}
+}
+
+// A computer that builds its own versions sends them; it never asks the server to download, nor hands it a key.
+func TestTarget_DirectSendsTheVersionItBuilt(t *testing.T) {
+	key, err := selfupdate.EncodePublisher(newPublisher(t).public)
+	if err != nil {
+		t.Fatal(err)
+	}
+	direct := func(c *selfupdate.TargetConfig) {
+		c.Direct = &selfupdate.Direct{Publisher: key, Package: func(v string) ([]byte, error) { return []byte("package of " + v), nil }}
+	}
+	server := &fakeServer{installs: []serverAnswer{{lines: []string{"image complete", "v1.1.0"}}, exit1(selfupdate.ErrNotNewer.Error()), exit1("sudo: a password is required")}}
+	tgt := targetOf(t, server, direct)
+	if !tgt.Ready(shopPlan) {
+		t.Fatal("a server that lacks nothing is ready")
+	}
+	if err := tgt.InstallVersion(shopPlan, "v1.1.0"); err != nil {
+		t.Fatal(err)
+	}
+	if server.ran[0] != testHost+" "+typedReceive || server.inputs[0] != "package of v1.1.0" {
+		t.Fatalf("ran %q with %q", server.ran, server.inputs)
+	}
+	if err := tgt.InstallVersion(shopPlan, "v1.1.0"); !errors.Is(err, selfupdate.ErrNotInstalled) || !strings.Contains(err.Error(), selfupdate.ErrNotNewer.Error()) {
+		t.Fatalf("a refused version: %v", err)
+	}
+	if err := tgt.InstallVersion(shopPlan, "v1.1.0"); !errors.Is(err, selfupdate.ErrNoInstallRule) {
+		t.Fatalf("a server that is not prepared: %v", err)
+	}
+
+	for line, want := range map[string]deploy.Fix{
+		"selfupdate-check: this computer may not send versions": deploy.FixInput, // the administrator adds its key
+		"selfupdate-check: no sudo rule":                        deploy.FixInput,
+		"selfupdate-check: app not installed":                   deploy.FixManual, // the first version comes from GitHub
+	} {
+		tgt := targetOf(t, &fakeServer{check: []string{line}}, direct)
+		if missing, err := tgt.Check(shopPlan, nil); err != nil || len(missing) != 1 || missing[0].Fix != want || tgt.Ready(shopPlan) {
+			t.Errorf("%s: %+v, %v", line, missing, err)
+		}
+	}
+
+	_, err = selfupdate.NewTarget(selfupdate.TargetConfig{RootDir: t.TempDir(), Direct: &selfupdate.Direct{Publisher: "x' ; reboot"}})
+	if !errors.Is(err, selfupdate.ErrPublisher) {
+		t.Fatalf("a key that is not one reaches no command line: %v", err)
 	}
 }
 

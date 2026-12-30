@@ -40,6 +40,7 @@ const (
 type Engine interface {
 	Backup(w io.Writer) error // dump the database into w
 	Pull(ref string) error    // fetch image@digest
+	Load(r io.Reader) error   // take an image from what `docker save` wrote
 	Migrate(ref string) error // run the migration program of image ref with the owner user
 	Switch(ref string) error  // write APP_IMAGE=ref in .env and recreate only the app service
 	Healthy() bool            // one probe of the app's /health
@@ -91,8 +92,8 @@ func (a Applier) applyLocked(s State, u Update) (State, error) {
 	if err := a.backup(s.Version); err != nil {
 		return s, err
 	}
-	ref := m.Reference()
-	if err := a.Engine.Pull(ref); err != nil {
+	ref := u.reference()
+	if err := a.fetch(u); err != nil {
 		return s, err
 	}
 	if err := a.installCompose(u.Compose); err != nil {
@@ -129,6 +130,19 @@ func (a Applier) applyLocked(s State, u Update) (State, error) {
 		result = errors.Join(result, err)
 	}
 	return failed, result
+}
+
+// fetch leaves the image of u on the server: the one that was sent, or the registry's.
+func (a Applier) fetch(u Update) error {
+	if u.imageFile == "" {
+		return a.Engine.Pull(u.reference())
+	}
+	f, err := os.Open(u.imageFile)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return a.Engine.Load(f)
 }
 
 // installCompose keeps the running compose as .prev and writes the new one (owner-only, atomic).

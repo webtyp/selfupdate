@@ -23,6 +23,7 @@ For the ecosystem-wide design rationale behind self-hosted deployments, see [SEL
 | File | Single Responsibility | Related Diagram |
 |---|---|---|
 | `target.go`, `target_install.go` | `selfupdate.Server` (`deploy.TargetID`) used in an app's `config/deploy.go`: `Check` asks the server over SSH what it lacks, `InstallVersion` installs a published version there. | — |
+| `sent.go` | `SentVersion.Pack` (the computer that publishes) and `Receive` (the server): a version signed by a publisher and sent over SSH. | [diagrams/RECEIVE_FLOW.md](diagrams/RECEIVE_FLOW.md) |
 | `target_prepare.go` | D47: prepares a server that lacks the user, the program or the permission. It asks for the administrator's user and password, sends the password to `sudo` through the SSH command's standard input and runs `allow-install` there. A connection that Tailscale holds for approval is reported at once with its link. When Tailscale refuses the user, the administrator's connection says whether that user exists: missing, it is created; existing, the step is the rule to add. | — |
 | `install_input.go` | `InstallInput`: the keys DEPLOY hands to `install` through its standard input. | — |
 | `lock_unix.go` | The lock on `/opt/<app>/apply.lock` that keeps `install`, the supervisor and a restore from switching the app at once. | — |
@@ -129,15 +130,21 @@ Only the `app` container communicates with `http://selfupdate:8080`, authenticat
    - *If healthy:* Updates `state.json` with the new `Version` and `Image` (moving the old ones to `PreviousVersion` and `PreviousImage`) and returns.
    - *If unhealthy:* Restores `compose.yaml` from `compose.yaml.prev`, writes `PreviousImage` back to `.env`, recreates the `app` service, records the broken version in `state.Failed`, saves `state.json`, and returns `ErrUnhealthy` (moving the supervisor phase to `rolled_back`).
 
-### 3.7 Daily Database Backups
+### 3.7 Receiving a Version from a Publisher's Computer — [diagram](diagrams/RECEIVE_FLOW.md)
+
+`selfupdate receive <owner/repo>` installs a version that a person's computer built and sends over SSH, so an update in the same local network never travels to the internet and back. The server takes it only when the computer's public key is in `/etc/selfupdate/publishers/`, and from there it follows the same path as any update: backup, migration, switch, `/health`, and back if it fails.
+
+It changes the image of the app and nothing else: a version whose `compose.yaml` differs from the installed one, and the first install, only come from GitHub.
+
+### 3.8 Daily Database Backups
 
 Every 24 hours (`BackupInterval`), `RunBackupLoop` invokes `Supervisor.Backup()`. While the dump runs, the supervisor enters phase `backing_up` (any concurrent `Check` or `Apply` receives `ErrBusy` / `409 Conflict`). Once the dump and pruning complete, the supervisor returns to the exact phase it held before (`idle` or `available`).
 
-### 3.8 Restore — [diagram](diagrams/RESTORE_FLOW.md)
+### 3.9 Restore — [diagram](diagrams/RESTORE_FLOW.md)
 
 `selfupdate restore <app> <file>` sends `POST /restore` (`{"file":"<file>"}`) with the supervisor token so the supervisor owns the database lock (`PhaseRestoring`). `Applier.Restore` validates that `<file>` is a plain `.sql` inside `/opt/<app>/backups/`, takes a pre-restore backup, stops `app`, drops and recreates the database, loads `<file>` and `AppUserGrantsSQL`, runs `Migrate` and `Switch` with `state.Image`, and polls `Healthy()`. If any step fails after dropping the database, it performs a single rescue pass with the pre-restore backup and returns `ErrRestoreFailed`.
 
-### 3.9 App-side module — [diagram](diagrams/UPDATES.md)
+### 3.10 App-side module — [diagram](diagrams/UPDATES.md)
 
 The app imports `selfupdate/updates`, `selfupdate/updates/backend` (server), and `selfupdate/updates/ui` (never the root `selfupdate` package, so Docker stays out of the app binary). `updates.New` receives `d.DB`, `d.IDs`, `backend.NewSupervisorClient(backend.SupervisorURL, token)`, `d.SignedInBrowserCount`, and `d.TenantID`. Its `Definition` declares `Uses: []model.ModuleUse{model.ManagesEverything}` so only administrators see the «Updates» screen. Its periodic task (`*/5 * * * *`) checks for updates and applies automatically when `signedInBrowserCount() == 0`; when browsers are signed in, the administrator can still apply from the UI button.
 
@@ -172,3 +179,18 @@ Standalone Docker Compose mounts host secret files into `/run/secrets/<name>` pr
 The `app` container listens on two ports inside the Compose network:
 - **Office door (`8443`, published on host `${LAN_ADDRESS}:443`):** Used by local LAN devices and by `Compose.Healthy()`, which connects to `https://app:8443/health` and verifies that the server's TLS certificate is valid for `APP_DOMAIN` (`tls.Config{ServerName: domain}`).
 - **Internet door (`8444`, never published on the host):** Reached exclusively by the `cloudflared` container over the internal Docker network.
+
+### 4.5 Who May Send a Version
+
+Two signers exist and they are not equal:
+
+| Signer | How the server knows it | What it may change |
+|---|---|---|
+| The app repository's release workflow on GitHub | Sigstore certificate naming the repository, the workflow and the tag | everything `install` manages, `compose.yaml` included |
+| A computer in `/etc/selfupdate/publishers/<rule file>` | P-256 public key, added once by the administrator (`allow-install <user> <owner/repo> <key>`) | only the image of that app, only to a newer version |
+
+- The list is owned by root; the SSH user that sends versions cannot write it. An empty or missing list means nobody may send.
+- `compose.yaml` decides what each container may touch on the server, so a stolen laptop cannot use it to reach the host: `ErrServicesChanged`.
+- The image must carry exactly one name, `ghcr.io/<owner>/<repo>:<version>`, in both lists Docker may read; otherwise a package could replace the image of the database (`ErrSentVersion`).
+- Nothing is written to disk before the signature is checked, and Docker gets the image only after its digest matches.
+- To withdraw a computer, delete its line from the file.
