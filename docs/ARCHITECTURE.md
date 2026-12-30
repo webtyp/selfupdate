@@ -134,6 +134,8 @@ Only the `app` container communicates with `http://selfupdate:8080`, authenticat
 
 `selfupdate receive <owner/repo>` installs a version that a person's computer built and sends over SSH, so an update in the same local network never travels to the internet and back. The server takes it only when the computer's public key is in `/etc/selfupdate/publishers/`, and from there it follows the same path as any update: backup, migration, switch, `/health`, and back if it fails.
 
+The same command answers which version runs when it is asked (`Target.RunningVersion`): the question travels in place of the version, needs no publisher key and changes nothing. The DEPLOY tab uses it to say what is published and what is not.
+
 It changes the image of the app and nothing else: a version whose `compose.yaml` differs from the installed one, and the first install, only come from GitHub.
 
 ### 3.8 Daily Database Backups

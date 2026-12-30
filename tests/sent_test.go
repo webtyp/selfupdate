@@ -132,6 +132,16 @@ func TestReceive_VersionThatFailsIsTakenBackOnce(t *testing.T) {
 	}
 }
 
+// Asking which version runs needs no publisher and touches nothing.
+func TestReceive_SaysWhichVersionRuns(t *testing.T) {
+	i := newInstaller(t)
+	i.eng.calls = nil
+	st, err := i.receiveBytes([]byte("running version?\n"))
+	if err != nil || st.Version != "v1.0.0" || len(i.eng.calls) != 0 {
+		t.Fatalf("receive: %+v, %v; it ran %q", st, err, i.eng.calls)
+	}
+}
+
 // Whatever is not a newer, whole version of this app, signed by a publisher and for the services the server already
 // has, changes nothing.
 func TestReceive_RefusesEverythingElse(t *testing.T) {

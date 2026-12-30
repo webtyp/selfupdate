@@ -87,13 +87,16 @@ func (r serverReply) refused() bool {
 }
 
 // ask runs command on dest and returns its answer, or at once when Tailscale asks a person to approve.
-func (t *Target) ask(dest, command string) serverReply {
+func (t *Target) ask(dest, command string) serverReply { return t.askSending(dest, command, nil) }
+
+// askSending is ask with input as the command's standard input.
+func (t *Target) askSending(dest, command string, input []byte) serverReply {
 	var mu sync.Mutex
 	var lines []string
 	approve := make(chan string, 1)
 	done := make(chan error, 1)
 	go func() {
-		done <- t.cfg.RunSSH(dest, []string{command}, nil, func(line string) {
+		done <- t.cfg.RunSSH(dest, []string{command}, input, func(line string) {
 			line = strings.TrimSpace(line)
 			if line == "" {
 				return

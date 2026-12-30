@@ -297,3 +297,25 @@ func TestGitHub_CheckServerToken(t *testing.T) {
 		}
 	}
 }
+
+// The question goes by the command the server already allows; one that cannot answer is never taken for a version.
+func TestTarget_RunningVersion(t *testing.T) {
+	for name, c := range map[string]struct {
+		answer serverAnswer
+		want   string
+	}{
+		"it says it":             {serverAnswer{lines: []string{"v1.2.0"}}, "v1.2.0"},
+		"an older selfupdate":    {exit1("selfupdate: the version sent is not valid: manifest.txt"), ""},
+		"something else, exit 0": {serverAnswer{lines: []string{"Last login: today"}}, ""},
+		"nothing installed":      {serverAnswer{lines: []string{""}}, ""},
+	} {
+		server := &fakeServer{installs: []serverAnswer{c.answer}}
+		got, err := targetOf(t, server, nil).RunningVersion(shopPlan)
+		if got != c.want || (c.want == "") != errors.Is(err, selfupdate.ErrNoRunningVersion) {
+			t.Errorf("%s: %q, %v", name, got, err)
+		}
+		if len(server.ran) != 1 || server.ran[0] != testHost+" "+typedReceive {
+			t.Errorf("%s: it ran %q", name, server.ran)
+		}
+	}
+}

@@ -7,7 +7,11 @@ import (
 
 	"webtyp.com/deploy"
 	"webtyp.com/lang"
+	"webtyp.com/update"
 )
+
+// ErrNoRunningVersion: the server did not say which version it runs.
+var ErrNoRunningVersion = errors.New("the server did not say which version it runs")
 
 // commandAddRemote creates the GitHub repository of a project that has none. A variable: a command is not translated.
 var commandAddRemote = "gonew add-remote <path> --owner <owner>"
@@ -188,6 +192,26 @@ func (t *Target) InstallVersion(p deploy.Plan, version string) error {
 			return fmt.Errorf("%w %s: it runs %s", ErrNotInstalled, version, said.last)
 		}
 	}
+}
+
+var _ deploy.VersionReporter = (*Target)(nil)
+
+// RunningVersion asks the server which version it runs. A server that is off, waits for an approval or has an older
+// selfupdate does not say it: ErrNoRunningVersion.
+func (t *Target) RunningVersion(p deploy.Plan) (string, error) {
+	host := t.sshDestination()
+	if host == "" {
+		return "", ErrNoServerSSH
+	}
+	if !validRepo(t.cfg.Repo) {
+		return "", ErrNoRepo
+	}
+	reply := t.askSending(host, sudoInEnglish+" sudo -n "+ReceiveCommand(t.cfg.Repo), []byte(askVersion))
+	version := reply.last()
+	if reply.err != nil || reply.approveURL != "" || !update.IsOutdated("v0.0.0", version) {
+		return "", fmt.Errorf("%w: %s", ErrNoRunningVersion, version)
+	}
+	return version, nil
 }
 
 // sendVersion hands the server the version this computer built.

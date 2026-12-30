@@ -2,6 +2,7 @@ package selfupdate
 
 import (
 	"archive/tar"
+	"bufio"
 	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
@@ -27,6 +28,11 @@ import (
 
 // CommandReceive is the subcommand that installs a version sent through its standard input: `selfupdate receive <owner/repo>`.
 const CommandReceive = "receive"
+
+// askVersion, sent to CommandReceive in place of a version, asks which one the server runs. It travels by the command
+// that the server already allows, so nobody has to prepare it again; a server with an older selfupdate refuses it as a
+// version that is not valid and changes nothing.
+const askVersion = "running version?\n"
 
 const (
 	// DirPublishers holds, for each app, the public keys whose versions the server installs. They are not secrets:
@@ -184,6 +190,7 @@ type ReceiveConfig struct {
 // Receive installs the version that arrives through cfg.Input when a publisher of the app signed it and it is newer
 // than the running one. It changes the image of the app and nothing else of the server. Nothing of what arrives is
 // used, not even written to disk, before its signature is checked.
+// When askVersion arrives instead, it only returns the running version.
 // Example: state, err := selfupdate.Receive(selfupdate.ReceiveConfig{Repo: "acme/shop", Input: os.Stdin, Log: os.Stderr})
 func Receive(cfg ReceiveConfig) (State, error) {
 	if !validRepo(cfg.Repo) {
@@ -206,7 +213,11 @@ func Receive(cfg ReceiveConfig) (State, error) {
 		return State{}, ErrNotInstalledYet
 	}
 
-	in := tar.NewReader(cfg.Input)
+	input := bufio.NewReader(cfg.Input)
+	if asked, _ := input.Peek(len(askVersion)); string(asked) == askVersion {
+		return LoadState(filepath.Join(dir, FileState))
+	}
+	in := tar.NewReader(input)
 	m, err := readSentManifest(in, keys, cfg.Repo)
 	if err != nil {
 		return State{}, err

@@ -101,6 +101,7 @@
 | [TestTarget_InstallVersionSendsNoKeyToAServerThatHasThem](../tests/server_ssh_test.go) | `InstallVersion` runs exactly the command line the sudo rule allows, sends no key and makes none. |
 | [TestTarget_InstallVersionHandsANewServerItsKeys](../tests/server_ssh_test.go) | The keys a server says it lacks go through the command's input, never its arguments or the log. |
 | [TestTarget_InstallVersionTellsWhyItIsNotInstalled](../tests/server_ssh_test.go) | Only the version the server confirms counts as installed; every other end says why. |
+| [TestTarget_RunningVersion](../tests/server_ssh_test.go) | Target RunningVersion |
 | [TestGitHub_CheckServerToken](../tests/server_ssh_test.go) | The server's GitHub token must be classic with `repo` and `read:packages`. |
 | [TestReinstall_NewerVersionCopiesTheDatabaseFirst](../tests/reinstall_test.go) | Repeating `install` with a newer version copies the database before it changes anything and keeps `LAN_ADDRESS`. |
 | [TestReinstall_VersionThatFailsIsTakenBackOnce](../tests/reinstall_test.go) | A version that does not answer is taken back and is not tried again; the next one installs. |
@@ -137,4 +138,5 @@
 | [TestReceive_InstallsWhatAPublisherSigned](../tests/sent_test.go) | A version sent by a publisher copies the database, loads the image, migrates and switches; GitHub's next version installs over it and no temporary file stays. |
 | [TestReceive_VersionThatFailsIsTakenBackOnce](../tests/sent_test.go) | A sent version that does not answer is taken back, and sending it again is `ErrFailedBefore`. |
 | [TestReceive_RefusesEverythingElse](../tests/sent_test.go) | An unknown signer, an old version, another app, other services, an altered or cut package and an image with another name run nothing on the server. |
+| [TestReceive_SaysWhichVersionRuns](../tests/sent_test.go) | Receive SaysWhichVersionRuns |
 | [TestTarget_DirectSendsTheVersionItBuilt](../tests/server_ssh_test.go) | A computer that builds its versions sends them with the one allowed command, asks for the administrator when its key is not in the server, and for GitHub when the app is not installed. |
