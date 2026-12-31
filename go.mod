@@ -4,12 +4,12 @@ go 1.27.4
 
 require (
 	golang.org/x/term v0.49.0
-	webtyp.com/components v0.8.111
+	webtyp.com/components v0.9.7
 	webtyp.com/crud v0.1.1
 	webtyp.com/crypto v0.0.34
 	webtyp.com/ddl v0.0.70
 	webtyp.com/deploy v0.4.0
-	webtyp.com/dom v0.13.48
+	webtyp.com/dom v0.13.49
 	webtyp.com/html v0.0.42
 	webtyp.com/lang v0.1.30
 	webtyp.com/model v0.3.0
@@ -21,7 +21,7 @@ require (
 	webtyp.com/time v0.6.10
 	webtyp.com/update v0.0.21
 	webtyp.com/view v0.7.1
-	webtyp.com/widget v0.6.61
+	webtyp.com/widget v0.6.62
 )
 
 require (

@@ -71,15 +71,15 @@ require (
 	webtyp.com/calendar v0.1.1 // indirect
 	webtyp.com/color v0.1.27 // indirect
 	webtyp.com/command v0.0.4 // indirect
-	webtyp.com/components v0.9.0 // indirect
+	webtyp.com/components v0.9.7 // indirect
 	webtyp.com/context v0.0.25 // indirect
 	webtyp.com/country v0.0.10 // indirect
-	webtyp.com/css v0.4.53 // indirect
+	webtyp.com/css v0.4.54 // indirect
 	webtyp.com/dbus v0.1.1 // indirect
 	webtyp.com/definitioncheck v0.0.22 // indirect
 	webtyp.com/device v0.1.7 // indirect
 	webtyp.com/document v0.0.7 // indirect
-	webtyp.com/dom v0.13.48 // indirect
+	webtyp.com/dom v0.13.49 // indirect
 	webtyp.com/env v0.1.14 // indirect
 	webtyp.com/escape v0.1.0 // indirect
 	webtyp.com/events v0.1.25 // indirect
@@ -111,5 +111,5 @@ require (
 	webtyp.com/svg v0.3.56 // indirect
 	webtyp.com/tinygo v1.0.2 // indirect
 	webtyp.com/unixid v0.3.9 // indirect
-	webtyp.com/widget v0.6.61 // indirect
+	webtyp.com/widget v0.6.62 // indirect
 )
