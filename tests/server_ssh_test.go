@@ -194,7 +194,7 @@ func TestTarget_InstallVersionHandsANewServerItsKeys(t *testing.T) {
 	tgt := targetOf(t, server, func(c *selfupdate.TargetConfig) {
 		c.GitHubToken = func() (string, error) { return "gh-secret", nil }
 		c.DNSTokenMaker = maker
-		c.Log = func(a ...any) { logged.WriteString(a[0].(string) + "\n") }
+		c.Log = func(a ...any) { logged.WriteString(a[0].(string)); logged.WriteString("\n") }
 	})
 	if err := tgt.InstallVersion(shopPlan, "v1.1.0"); err != nil {
 		t.Fatal(err)

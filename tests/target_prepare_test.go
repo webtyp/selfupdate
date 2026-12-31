@@ -79,7 +79,7 @@ func TestTarget_PreparesANewServerWithTheAdministratorsPassword(t *testing.T) {
 			var logged strings.Builder
 			tgt := server.target(t, func(c *selfupdate.TargetConfig) {
 				c.ServerAdmin, c.SaveServerAdmin = "", func(v string) error { saved = v; return nil }
-				c.Log = func(a ...any) { logged.WriteString(a[0].(string) + "\n") }
+				c.Log = func(a ...any) { logged.WriteString(a[0].(string)); logged.WriteString("\n") }
 			})
 
 			who := onlyMissing(t, tgt)
