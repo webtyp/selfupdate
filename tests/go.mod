@@ -21,7 +21,7 @@ require (
 	webtyp.com/sqlite v0.3.56
 	webtyp.com/storage v0.2.18
 	webtyp.com/time v0.6.10
-	webtyp.com/update v0.0.20
+	webtyp.com/update v0.0.21
 	webtyp.com/view v0.7.1
 	webtyp.com/vm v0.0.2
 )
@@ -65,7 +65,7 @@ require (
 	modernc.org/sqlite v1.54.0 // indirect
 	webtyp.com/appkitc v0.0.183 // indirect
 	webtyp.com/artifacts v0.1.20 // indirect
-	webtyp.com/await v0.1.3 // indirect
+	webtyp.com/await v0.1.4 // indirect
 	webtyp.com/base64 v0.0.6 // indirect
 	webtyp.com/buildassets v0.0.1 // indirect
 	webtyp.com/calendar v0.1.1 // indirect

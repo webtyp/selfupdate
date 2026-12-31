@@ -19,14 +19,14 @@ require (
 	webtyp.com/schedule v0.0.4
 	webtyp.com/svg v0.3.56
 	webtyp.com/time v0.6.10
-	webtyp.com/update v0.0.20
+	webtyp.com/update v0.0.21
 	webtyp.com/view v0.7.1
 	webtyp.com/widget v0.6.61
 )
 
 require (
 	golang.org/x/sys v0.51.0 // indirect
-	webtyp.com/await v0.1.3 // indirect
+	webtyp.com/await v0.1.4 // indirect
 	webtyp.com/base64 v0.0.6 // indirect
 	webtyp.com/buildassets v0.0.1 // indirect
 	webtyp.com/calendar v0.1.1 // indirect
