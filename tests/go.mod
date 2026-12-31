@@ -12,13 +12,13 @@ require (
 	webtyp.com/ddl v0.0.70
 	webtyp.com/deploy v0.4.0
 	webtyp.com/ghaction v0.1.2
-	webtyp.com/gorelease v0.1.133
+	webtyp.com/gorelease v0.3.2
 	webtyp.com/lang v0.1.30
 	webtyp.com/model v0.3.0
 	webtyp.com/orm v0.12.88
 	webtyp.com/router v0.5.32
 	webtyp.com/selfupdate v0.4.0
-	webtyp.com/sqlite v0.3.56
+	webtyp.com/sqlite v0.3.57
 	webtyp.com/storage v0.2.18
 	webtyp.com/time v0.6.10
 	webtyp.com/update v0.0.21
@@ -63,24 +63,24 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.11.0 // indirect
 	modernc.org/sqlite v1.54.0 // indirect
-	webtyp.com/appkitc v0.0.183 // indirect
+	webtyp.com/appkitc v0.0.188 // indirect
 	webtyp.com/artifacts v0.1.20 // indirect
 	webtyp.com/await v0.1.4 // indirect
 	webtyp.com/base64 v0.0.6 // indirect
 	webtyp.com/buildassets v0.0.1 // indirect
 	webtyp.com/calendar v0.1.1 // indirect
-	webtyp.com/color v0.1.26 // indirect
+	webtyp.com/color v0.1.27 // indirect
 	webtyp.com/command v0.0.4 // indirect
-	webtyp.com/components v0.8.111 // indirect
+	webtyp.com/components v0.9.0 // indirect
 	webtyp.com/context v0.0.25 // indirect
 	webtyp.com/country v0.0.10 // indirect
-	webtyp.com/css v0.4.51 // indirect
+	webtyp.com/css v0.4.53 // indirect
 	webtyp.com/dbus v0.1.1 // indirect
 	webtyp.com/definitioncheck v0.0.22 // indirect
 	webtyp.com/device v0.1.7 // indirect
 	webtyp.com/document v0.0.7 // indirect
 	webtyp.com/dom v0.13.48 // indirect
-	webtyp.com/env v0.1.13 // indirect
+	webtyp.com/env v0.1.14 // indirect
 	webtyp.com/escape v0.1.0 // indirect
 	webtyp.com/events v0.1.25 // indirect
 	webtyp.com/fetch v0.1.36 // indirect
@@ -98,16 +98,16 @@ require (
 	webtyp.com/input v0.2.25 // indirect
 	webtyp.com/js v0.1.15 // indirect
 	webtyp.com/json v0.5.40 // indirect
-	webtyp.com/keyring v0.2.17 // indirect
+	webtyp.com/keyring v0.2.19 // indirect
 	webtyp.com/minify/v2 v2.25.1 // indirect
 	webtyp.com/modfind v0.0.12 // indirect
 	webtyp.com/msgtype v0.1.2 // indirect
-	webtyp.com/pwa v0.2.77 // indirect
+	webtyp.com/pwa v0.3.0 // indirect
 	webtyp.com/schedule v0.0.4 // indirect
 	webtyp.com/securityevent v0.0.16 // indirect
-	webtyp.com/server v0.2.181 // indirect
-	webtyp.com/sitec v0.2.169 // indirect
-	webtyp.com/sqlt v0.0.36 // indirect
+	webtyp.com/server v0.2.182 // indirect
+	webtyp.com/sitec v0.2.172 // indirect
+	webtyp.com/sqlt v0.0.37 // indirect
 	webtyp.com/svg v0.3.56 // indirect
 	webtyp.com/tinygo v1.0.2 // indirect
 	webtyp.com/unixid v0.3.9 // indirect
